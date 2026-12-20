@@ -1,0 +1,65 @@
+# cargo-deny configuration. CI runs `cargo deny check advisories` and
+# `cargo deny check licenses` (see .github/workflows/ci.yml).
+# Docs: https://embarkstudios.github.io/cargo-deny/
+#
+# Local run (optional): cargo install --locked cargo-deny && cargo deny check
+
+[graph]
+# Check every target we ship on, not only the host OS.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+]
+
+[advisories]
+# RustSec advisory database (default). Ignored advisories must carry a reason:
+# ignore = [{ id = "RUSTSEC-YYYY-NNNN", reason = "..." }]
+ignore = []
+yanked = "deny"
+
+[licenses]
+# BrickStreet ships as "MIT OR Apache-2.0". Every dependency compiled into the
+# binaries must carry a license that allows redistribution under those terms.
+#
+# - MIT, Apache-2.0, BSD-2/3-Clause, ISC, Zlib, 0BSD, BSL-1.0, CC0-1.0: permissive,
+#   only ask for the notice to be kept. The bulk of the Rust ecosystem.
+# - Apache-2.0 WITH LLVM-exception: Apache-2.0 with a relaxation (wasi and
+#   some low-level crates).
+# - Unicode-3.0: data tables of the Unicode consortium (icu_*, unicode-ident),
+#   permissive with a notice.
+# - OpenSSL: old OpenSSL/SSLeay license (some ring versions). OpenSSL 3, built
+#   by openssl-src for SQLCipher, is itself Apache-2.0.
+# - CDLA-Permissive-2.0: Mozilla's CA root list (webpki-roots), permissive.
+# - MPL-2.0: weak, file-level copyleft. Allowed: we can ship binaries under
+#   MIT/Apache as long as the MPL files themselves stay available and
+#   unmodified (they are, on crates.io). If we ever patch an MPL crate, the
+#   patched files must be published under MPL-2.0.
+#
+# Not allowed (anything not listed is denied): GPL, LGPL, AGPL, SSPL, and
+# other strong copyleft or non-commercial licenses, which would conflict with
+# a permissive dual license or with the app's free redistribution.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "OpenSSL",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.8
+# The allow list is written ahead of the dependencies; do not warn for
+# licenses no crate uses yet.
+unused-allowed-license = "allow"
+
+# Per-crate exceptions go here, with a comment explaining why:
+# exceptions = [{ allow = ["..."], crate = "..." }]

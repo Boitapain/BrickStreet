@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions of the main window. Kept minimal: core only. Notification, autostart and shell (sidecar) are driven from Rust, which needs no webview permission.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,99 @@
+# Rust workspace CI: format, lint and test on the three desktop OSes,
+# plus a cargo-deny job for licenses and security advisories.
+# The Tauri app (app/) has its own workflow: .github/workflows/app.yml.
+# Notes and known unknowns: docs/spikes/ci.md
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Least privilege: this workflow only reads the repository.
+permissions:
+  contents: read
+
+# A new push to the same branch or PR cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # The vendored OpenSSL build (store -> SQLCipher) is slow on Windows without a warm cache.
+    timeout-minutes: 60
+    strategy:
+      # Let every OS finish so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest # Apple Silicon (arm64)
+          - windows-latest # x86_64, MSVC toolchain
+          - ubuntu-22.04 # x86_64, older glibc for wider Linux compatibility
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      # Linux: the `keyring` crate's Secret Service backend can link libdbus
+      # (via the `dbus` crate, found with pkg-config). The pure-Rust zbus backend
+      # does not need it; installing both packages keeps either choice building.
+      - name: Install Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y pkg-config libdbus-1-dev
+
+      # Windows: openssl-src runs OpenSSL's Configure with `perl`. It must be a
+      # native Windows Perl (Strawberry), not the MSYS Perl shipped with Git.
+      # The runner image installs Strawberry Perl with Chocolatey in C:\Strawberry.
+      # OPENSSL_SRC_PERL overrides `perl` from PATH (openssl-src, src/lib.rs).
+      - name: Use Strawberry Perl for vendored OpenSSL
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $perl = 'C:\Strawberry\perl\bin\perl.exe'
+          if (-not (Test-Path $perl)) {
+            Write-Error "Strawberry Perl not found at $perl. See docs/spikes/ci.md (Windows)."
+            exit 1
+          }
+          & $perl -v
+          "OPENSSL_SRC_PERL=$perl" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        if: matrix.os == 'ubuntu-22.04'
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+  deny:
+    name: cargo-deny (${{ matrix.checks }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        checks:
+          - advisories
+          - licenses
+    # A newly published advisory should not break unrelated PRs: it shows up
+    # as a failed (but non-blocking) job to look at, not a red CI.
+    continue-on-error: ${{ matrix.checks == 'advisories' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check ${{ matrix.checks }}

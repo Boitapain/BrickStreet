@@ -1,0 +1,37 @@
+# Weekly dependency update PRs. Minor and patch bumps are grouped per
+# ecosystem to keep the number of PRs manageable for a small team.
+version: 2
+updates:
+  # The Tauri app (app/src-tauri) is outside the workspace and has its own lockfile.
+  - package-ecosystem: cargo
+    directories:
+      - /
+      - /app/src-tauri
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"

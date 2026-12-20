@@ -1,0 +1,25 @@
+[package]
+name = "brickstreet-advisor"
+description = "Local LLM advisor: OpenAI-compatible client, tools, fact placeholders and a strict validator."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# HTTP client for the local llama-server / Ollama. rustls = pure-Rust TLS, no OpenSSL to install.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+# Dates of facts (observed_at, retirement dates). Only the calendar part is needed.
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+
+[dev-dependencies]
+# Fake HTTP server that pretends to be llama-server in tests.
+wiremock = "0.6"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

@@ -3,3 +3,11 @@ __pycache__/
 *.pyc
 .DS_Store
 .streamlit/
+
+# Rust
+/target/
+app/src-tauri/target/
+
+# Node
+node_modules/
+dist/

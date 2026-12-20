@@ -1,0 +1,44 @@
+[package]
+name = "brickstreet-app"
+version = "0.0.1"
+description = "BrickStreet desktop app (Tauri 2 shell)"
+edition = "2024"
+rust-version = "1.92" # Tauri 2.13 needs 1.92; the root workspace keeps its own MSRV
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Boitapain/BrickStreet"
+publish = false
+
+# Not part of the root workspace on purpose (see root Cargo.toml `exclude`):
+# during the spike the app keeps its own manifest and lockfile.
+[workspace]
+
+[lib]
+# Distinct lib name so it does not clash with the binary on Windows
+# (https://github.com/rust-lang/cargo/issues/8519).
+name = "brickstreet_app_lib"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Configured now, used later (docs/PRD.md §7):
+tauri-plugin-notification = "2"   # local price / retirement alerts
+tauri-plugin-autostart = "2"      # optional launch at login
+tauri-plugin-shell = "2"          # future llama-server sidecar, spawned from Rust only
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

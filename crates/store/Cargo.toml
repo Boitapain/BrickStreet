@@ -1,0 +1,31 @@
+[package]
+name = "brickstreet-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# SQLite with SQLCipher (encryption) compiled from source, and OpenSSL compiled
+# from source too, so the build does not depend on a system OpenSSL. This is
+# what makes the same code build on macOS, Windows and Linux.
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
+# OS keychain: macOS Keychain, Windows Credential Manager, Linux Secret Service.
+# The default `v1` feature picks the right native store for each OS.
+keyring = "4.2"
+# Cryptographically secure random bytes from the OS (for the database key).
+getrandom = "0.4"
+# Passphrase -> key derivation (Argon2id), the fallback when there is no keychain.
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
+# Wipes secrets from memory when they are dropped.
+zeroize = "1.8"
+# Friendly error types with `#[derive(Error)]`.
+thiserror = "2"
+
+[dev-dependencies]
+# Temporary directories for tests, deleted automatically.
+tempfile = "3"

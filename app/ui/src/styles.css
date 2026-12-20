@@ -1,0 +1,163 @@
+/*
+ * Minimal, neutral styling. The real design pass comes later (Taste Skill).
+ * The variables below reserve slots for the future playful palette
+ * (bright primaries, rounded shapes) without committing to it yet.
+ * No external fonts: system font stack only (privacy principle).
+ */
+:root {
+  /* Future playful palette (placeholders, deliberately muted for now) */
+  --bs-red: #c8423b;
+  --bs-yellow: #e5b72f;
+  --bs-blue: #2f6db5;
+  --bs-green: #3f8f55;
+
+  /* Semantic tokens */
+  --bs-bg: #f6f6f4;
+  --bs-surface: #ffffff;
+  --bs-text: #1d1d1f;
+  --bs-muted: #6b6b70;
+  --bs-border: #dcdcd8;
+  --bs-accent: var(--bs-blue);
+  --bs-ok: var(--bs-green);
+  --bs-warn: var(--bs-red);
+
+  /* Shape and rhythm */
+  --bs-radius: 10px;
+  --bs-radius-pill: 999px;
+  --bs-space: 8px;
+  --bs-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  color-scheme: light dark;
+  font-family: var(--bs-font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--bs-text);
+  background: var(--bs-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bs-bg: #17171a;
+    --bs-surface: #222226;
+    --bs-text: #ececef;
+    --bs-muted: #9d9da3;
+    --bs-border: #36363b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: calc(var(--bs-space) * 4) calc(var(--bs-space) * 3);
+  gap: calc(var(--bs-space) * 3);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.8rem;
+}
+
+.header p {
+  margin: var(--bs-space) 0 0;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--bs-space) * 3);
+}
+
+.search input {
+  width: 100%;
+  padding: calc(var(--bs-space) * 1.5) calc(var(--bs-space) * 2);
+  font: inherit;
+  color: inherit;
+  background: var(--bs-surface);
+  border: 1px solid var(--bs-border);
+  border-radius: var(--bs-radius);
+}
+
+.search input:focus-visible {
+  outline: 2px solid var(--bs-accent);
+  outline-offset: 2px;
+}
+
+.panel {
+  background: var(--bs-surface);
+  border: 1px solid var(--bs-border);
+  border-radius: var(--bs-radius);
+  padding: calc(var(--bs-space) * 2) calc(var(--bs-space) * 3);
+}
+
+.panel h2 {
+  margin: 0 0 calc(var(--bs-space) * 1.5);
+  font-size: 1.1rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--bs-space) calc(var(--bs-space) * 3);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--bs-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 var(--bs-space);
+  border-radius: var(--bs-radius-pill);
+  font-size: 0.85rem;
+  color: #fff;
+}
+
+.badge-ok {
+  background: var(--bs-ok);
+}
+
+.badge-warn {
+  background: var(--bs-warn);
+}
+
+.muted {
+  color: var(--bs-muted);
+}
+
+.error {
+  color: var(--bs-warn);
+}
+
+.footer {
+  font-size: 0.8rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
