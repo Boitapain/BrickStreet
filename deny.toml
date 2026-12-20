@@ -61,5 +61,9 @@ confidence-threshold = 0.8
 # licenses no crate uses yet.
 unused-allowed-license = "allow"
 
-# Per-crate exceptions go here, with a comment explaining why:
-# exceptions = [{ allow = ["..."], crate = "..." }]
+# Per-crate exceptions, each with the reason we accept it:
+# sqlcipher-src bundles SQLite (public-domain "blessing") and libtomcrypt
+# (WTFPL). Both are permissive and compatible with MIT/Apache distribution.
+exceptions = [
+    { crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] },
+]
