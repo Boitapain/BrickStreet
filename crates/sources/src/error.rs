@@ -49,6 +49,14 @@ pub enum SourceError {
     Csv(#[from] csv::Error),
 }
 
+impl From<brickstreet_core::CoreError> for SourceError {
+    /// A core validation error (bad currency code, bad amount, bad set
+    /// number) is an invalid input from the point of view of a source client.
+    fn from(err: brickstreet_core::CoreError) -> Self {
+        SourceError::InvalidInput(err.to_string())
+    }
+}
+
 impl From<reqwest::Error> for SourceError {
     fn from(err: reqwest::Error) -> Self {
         // `without_url` removes the URL (which may contain `?apiKey=...`)

@@ -10,13 +10,16 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+brickstreet-core = { path = "../core" }
 # HTTP client. We turn off default features to pick rustls explicitly
 # (pure-Rust TLS, no system OpenSSL to install on Windows/Linux).
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "json", "form", "query"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+# Dates and timestamps (replaces chrono, flagged unmaintained by RUSTSEC-2026-0543).
+# No time zone database needed: we only work in UTC and with calendar dates.
+jiff = { version = "1.1", default-features = false, features = ["std", "serde"] }
 # ECB rates come as a small XML file.
 quick-xml = "0.41"
 # Hand-written OAuth 1.0a signing for BrickLink.

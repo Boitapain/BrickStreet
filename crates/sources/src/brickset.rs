@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::SourceError;
@@ -57,7 +57,7 @@ pub struct GetSetsParams {
     /// Set numbers with variant, e.g. `"75192-1"`. Sent comma-separated.
     pub set_numbers: Vec<String>,
     /// Only sets changed since this day (incremental sync).
-    pub updated_since: Option<NaiveDate>,
+    pub updated_since: Option<Date>,
     /// 1..=500, the API default is 20.
     pub page_size: Option<u32>,
     /// Starts at 1.
@@ -81,7 +81,7 @@ impl GetSetsParams {
         if let Some(day) = self.updated_since {
             map.insert(
                 "updatedSince".into(),
-                day.format("%Y-%m-%d").to_string().into(),
+                day.strftime("%Y-%m-%d").to_string().into(),
             );
         }
         if let Some(size) = self.page_size {
@@ -108,8 +108,8 @@ impl GetSetsParams {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RetailInfo {
     pub retail_price: Option<Money>,
-    pub date_first_available: Option<NaiveDate>,
-    pub date_last_available: Option<NaiveDate>,
+    pub date_first_available: Option<Date>,
+    pub date_last_available: Option<Date>,
 }
 
 /// LEGO.com facts for the four countries Brickset tracks.
@@ -142,8 +142,8 @@ pub struct BricksetSet {
     pub minifigs: Option<u32>,
     pub thumbnail_url: Option<String>,
     pub image_url: Option<String>,
-    pub launch_date: Option<NaiveDate>,
-    pub exit_date: Option<NaiveDate>,
+    pub launch_date: Option<Date>,
+    pub exit_date: Option<Date>,
     /// Free text, e.g. "Retail", "Retail - limited", "LEGO exclusive".
     pub availability: Option<String>,
     pub lego_com: LegoCom,
@@ -251,12 +251,12 @@ struct RawSet {
 /// Brickset declares dates as .NET `DateTime` without saying how they are
 /// serialised. We accept anything that *starts* with `YYYY-MM-DD`
 /// (`"2017-10-01"`, `"2017-10-01T00:00:00Z"`...).
-fn parse_day(text: Option<String>) -> Result<Option<NaiveDate>, SourceError> {
+fn parse_day(text: Option<String>) -> Result<Option<Date>, SourceError> {
     let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
         return Ok(None);
     };
     let prefix = text.get(..10).unwrap_or(&text);
-    NaiveDate::parse_from_str(prefix, "%Y-%m-%d")
+    Date::strptime("%Y-%m-%d", prefix)
         .map(Some)
         .map_err(|e| SourceError::parse(SOURCE, format!("date {text:?}: {e}")))
 }
@@ -485,7 +485,7 @@ mod tests {
     fn params_json_uses_documented_names() {
         let params = GetSetsParams {
             set_numbers: vec!["75192-1".into(), "10294-1".into()],
-            updated_since: NaiveDate::from_ymd_opt(2026, 12, 1),
+            updated_since: Some(jiff::civil::date(2026, 12, 1)),
             page_size: Some(1000),
             page_number: Some(2),
             owned: true,
@@ -516,8 +516,8 @@ mod tests {
         assert_eq!(set.pieces, Some(7541));
         assert_eq!(set.minifigs, Some(8));
         assert!(set.image_url.as_deref().unwrap().ends_with("75192-1.jpg"));
-        assert_eq!(set.launch_date, NaiveDate::from_ymd_opt(2017, 10, 1));
-        assert_eq!(set.exit_date, NaiveDate::from_ymd_opt(2026, 12, 31));
+        assert_eq!(set.launch_date, Some(jiff::civil::date(2017, 10, 1)));
+        assert_eq!(set.exit_date, Some(jiff::civil::date(2026, 12, 31)));
         assert_eq!(set.availability.as_deref(), Some("LEGO exclusive"));
         assert_eq!(
             set.lego_com.us.retail_price,
@@ -534,7 +534,7 @@ mod tests {
         assert_eq!(set.lego_com.ca, RetailInfo::default());
         assert_eq!(
             set.lego_com.us.date_last_available,
-            NaiveDate::from_ymd_opt(2026, 11, 30)
+            Some(jiff::civil::date(2026, 11, 30))
         );
         assert_eq!(set.owned_by, 15234);
         assert_eq!(set.wanted_by, 9876);

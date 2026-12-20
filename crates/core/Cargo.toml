@@ -1,5 +1,6 @@
 [package]
 name = "brickstreet-core"
+description = "BrickStreet domain types (money, set numbers, conditions, sources). Pure: no I/O."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,3 +11,10 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+# Domain types are saved to JSON (app <-> Rust, collector state), so they derive serde.
+serde = { version = "1", features = ["derive"] }
+# Friendly error types with `#[derive(Error)]`.
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

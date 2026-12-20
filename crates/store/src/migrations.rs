@@ -9,15 +9,28 @@
 //!   migration fails, nothing of it is kept and the version does not move.
 //! - Running it twice does nothing the second time (idempotent).
 //!
-//! To change the schema: add a new `.sql` file and append it to `MIGRATIONS`.
-//! Never edit a migration that has been released.
+//! To change the schema: add a new `.sql` file and append it to `MIGRATIONS`
+//! with the next version number. Never edit a migration that has been released.
+//!
+//! Reserved numbers for sprint 1 (agents work in parallel, so each one owns a
+//! number and a file; a test below checks that versions are 1, 2, 3... with
+//! no gap, so 0003 can only land once 0002 exists):
+//!
+//! - `0002_catalog.sql`   — catalog agent (themes, search support for `sets`).
+//! - `0003_collector.sql` — collector agent (whatever the daily collection needs).
 
 use rusqlite::Connection;
 
 use crate::error::StoreError;
 
-/// All migrations, in order. The schema version is the number of migrations applied.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_initial.sql")];
+/// All migrations, in order: `(version, sql)`. The schema version is the
+/// number of migrations applied, so versions must be 1, 2, 3... (checked by
+/// the `versions_are_consecutive` test).
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("migrations/0001_initial.sql")),
+    // (2, include_str!("migrations/0002_catalog.sql")),   reserved: catalog agent
+    // (3, include_str!("migrations/0003_collector.sql")), reserved: collector agent
+];
 
 /// The schema version this build of BrickStreet expects.
 pub const LATEST_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -38,8 +51,7 @@ pub fn run(conn: &mut Connection) -> Result<(), StoreError> {
         });
     }
 
-    for (index, sql) in MIGRATIONS.iter().enumerate() {
-        let version = index as i64 + 1;
+    for &(version, sql) in MIGRATIONS {
         if version <= current {
             continue; // already applied
         }
@@ -54,6 +66,17 @@ pub fn run(conn: &mut Connection) -> Result<(), StoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn versions_are_consecutive() {
+        for (index, (version, _)) in MIGRATIONS.iter().enumerate() {
+            assert_eq!(
+                *version,
+                index as i64 + 1,
+                "migration versions must be 1, 2, 3..."
+            );
+        }
+    }
 
     #[test]
     fn running_twice_is_a_no_op() {

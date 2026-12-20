@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::de::DeserializeOwned;
 
 use crate::SourceError;
@@ -59,7 +59,7 @@ impl HttpContext {
         let result = self.client.execute(request).await;
 
         self.observer.record(NetworkEvent {
-            at: Utc::now(),
+            at: Timestamp::now(),
             host,
             method,
             redacted_path,

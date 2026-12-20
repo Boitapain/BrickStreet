@@ -11,7 +11,7 @@ use brickstreet_advisor::{
     Advisor, AdvisorConfig, Confidence, Fact, FactValue, Facts, InMemoryFactProvider, Lang,
     LlmClient, LlmConfig, Signal, ToolRegistry,
 };
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
@@ -78,8 +78,8 @@ fn answer(value: Value) -> Value {
     text(&value.to_string())
 }
 
-fn day(y: i32, m: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+fn day(y: i16, m: i8, d: i8) -> Date {
+    jiff::civil::date(y, m, d)
 }
 
 /// Fake database with signals for the Millennium Falcon.

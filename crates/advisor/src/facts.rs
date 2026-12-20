@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -45,7 +45,7 @@ pub enum FactValue {
     /// Any other number, with an optional unit ("%", "sales", "days"...).
     Number { value: f64, unit: Option<String> },
     /// A calendar date, always shown in ISO format (`2027-12-31`).
-    Date { date: NaiveDate },
+    Date { date: Date },
     /// Free text coming from our data (a set name, a theme...).
     Text { text: String },
 }
@@ -68,7 +68,7 @@ impl FactValue {
     }
 
     /// Convenience constructor for a date.
-    pub fn date(date: NaiveDate) -> Self {
+    pub fn date(date: Date) -> Self {
         FactValue::Date { date }
     }
 
@@ -100,7 +100,7 @@ impl FactValue {
                     _ => number,
                 }
             }
-            FactValue::Date { date } => date.format("%Y-%m-%d").to_string(),
+            FactValue::Date { date } => date.strftime("%Y-%m-%d").to_string(),
             FactValue::Text { text } => text.clone(),
         }
     }
@@ -114,13 +114,13 @@ pub struct Fact {
     /// Where the value comes from, e.g. "BrickLink, sold, new, last 6 months".
     pub source: String,
     /// When the value was observed (date of the snapshot).
-    pub observed_at: NaiveDate,
+    pub observed_at: Date,
     /// How many observations the value is based on, if relevant.
     pub sample_size: Option<u32>,
 }
 
 impl Fact {
-    pub fn new(value: FactValue, source: &str, observed_at: NaiveDate) -> Self {
+    pub fn new(value: FactValue, source: &str, observed_at: Date) -> Self {
         Fact {
             value,
             source: source.to_string(),
@@ -202,7 +202,7 @@ impl Facts {
             let mut entry = json!({
                 "value": fact.value.format(lang),
                 "source": fact.source,
-                "observed_at": fact.observed_at.format("%Y-%m-%d").to_string(),
+                "observed_at": fact.observed_at.strftime("%Y-%m-%d").to_string(),
                 "cite_as": format!("{{{{fact:{id}}}}}"),
             });
             if let Some(n) = fact.sample_size {
@@ -284,8 +284,8 @@ fn group_thousands(n: u64, lang: Lang) -> String {
 mod tests {
     use super::*;
 
-    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, day).unwrap()
+    fn d(y: i16, m: i8, day: i8) -> Date {
+        jiff::civil::date(y, m, day)
     }
 
     #[test]

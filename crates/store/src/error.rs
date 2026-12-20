@@ -27,6 +27,17 @@ pub enum StoreError {
     #[error("database schema version {found} is newer than this app supports ({supported})")]
     SchemaTooNew { found: i64, supported: i64 },
 
+    /// The set is not in the local catalog (`sets` table). Every table that
+    /// mentions a set has a foreign key to the catalog, so the catalog must be
+    /// synced first (`brickstreet catalog sync`).
+    #[error("set {0} is not in the local catalog (run `brickstreet catalog sync` first)")]
+    UnknownSet(String),
+
+    /// A value passed to a repository function breaks a rule of the schema
+    /// (negative price, low target above high target, mixed currencies...).
+    #[error("invalid value: {0}")]
+    InvalidInput(String),
+
     /// Any other SQLite error.
     #[error("database error: {0}")]
     Sqlite(#[from] rusqlite::Error),

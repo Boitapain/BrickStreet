@@ -11,7 +11,7 @@
 use std::fmt;
 use std::sync::Mutex;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// Why a request was made. Shown to the user next to each request.
@@ -48,7 +48,7 @@ impl fmt::Display for Purpose {
 /// One outgoing request, as shown in the network journal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetworkEvent {
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     /// e.g. `api.bricklink.com`
     pub host: String,
     /// e.g. `GET`
@@ -207,7 +207,7 @@ mod tests {
         let observer = InMemoryObserver::new();
         for status in [200, 404] {
             observer.record(NetworkEvent {
-                at: Utc::now(),
+                at: Timestamp::now(),
                 host: "example.org".into(),
                 method: "GET".into(),
                 redacted_path: "/".into(),

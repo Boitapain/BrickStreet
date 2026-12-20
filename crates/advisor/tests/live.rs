@@ -20,12 +20,11 @@ use brickstreet_advisor::{
     Advisor, AdvisorConfig, AdvisorReply, Fact, FactValue, Facts, InMemoryFactProvider, Lang,
     LlmClient, LlmConfig, ToolRegistry,
 };
-use chrono::NaiveDate;
 
 const SET: &str = "75192-1";
 
 fn sample_facts() -> (Facts, Facts) {
-    let observed = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+    let observed = jiff::civil::date(2026, 12, 15);
     let set = Facts::new()
         .with(
             "name:75192-1",
@@ -60,7 +59,7 @@ fn sample_facts() -> (Facts, Facts) {
         .with(
             "exit_date:75192-1",
             Fact::new(
-                FactValue::date(NaiveDate::from_ymd_opt(2027, 12, 31).unwrap()),
+                FactValue::date(jiff::civil::date(2027, 12, 31)),
                 "Brickset exitDate",
                 observed,
             ),

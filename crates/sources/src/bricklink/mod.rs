@@ -16,7 +16,7 @@
 
 pub mod oauth;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::Deserialize;
 
 use crate::SourceError;
@@ -47,29 +47,9 @@ impl GuideType {
     }
 }
 
-/// New (sealed) or used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Condition {
-    New,
-    Used,
-}
-
-impl Condition {
-    fn as_param(self) -> &'static str {
-        match self {
-            Condition::New => "N",
-            Condition::Used => "U",
-        }
-    }
-
-    fn from_param(text: &str) -> Option<Self> {
-        match text {
-            "N" => Some(Condition::New),
-            "U" => Some(Condition::Used),
-            _ => None,
-        }
-    }
-}
+/// New (sealed) or used: the shared domain type. BrickLink uses the same
+/// one-letter codes as our database (`"N"` / `"U"`, see [`Condition::as_code`]).
+pub use brickstreet_core::Condition;
 
 /// Store regions accepted by the `region` parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,7 +111,7 @@ impl PriceGuideQuery {
     fn query_pairs(&self) -> Vec<(&'static str, String)> {
         let mut pairs = vec![
             ("guide_type", self.guide_type.as_param().to_string()),
-            ("new_or_used", self.condition.as_param().to_string()),
+            ("new_or_used", self.condition.as_code().to_string()),
         ];
         if let Some(currency) = self.currency {
             pairs.push(("currency_code", currency.to_string()));
@@ -157,7 +137,7 @@ pub struct PriceDetail {
     pub seller_country_code: Option<String>,
     pub buyer_country_code: Option<String>,
     /// Only for `Sold` rows: when the order was placed.
-    pub date_ordered: Option<DateTime<Utc>>,
+    pub date_ordered: Option<Timestamp>,
 }
 
 /// The price guide for one item, condition and guide type.
@@ -272,7 +252,7 @@ pub fn parse_price_guide(body: &str) -> Result<PriceGuide, SourceError> {
 
 fn map_price_guide(raw: RawPriceGuide) -> Result<PriceGuide, SourceError> {
     let currency = CurrencyCode::parse(&raw.currency_code)?;
-    let condition = Condition::from_param(&raw.new_or_used).ok_or_else(|| {
+    let condition = Condition::from_code(&raw.new_or_used).ok_or_else(|| {
         SourceError::parse(SOURCE, format!("new_or_used = {:?}", raw.new_or_used))
     })?;
 
@@ -280,9 +260,10 @@ fn map_price_guide(raw: RawPriceGuide) -> Result<PriceGuide, SourceError> {
     for row in raw.price_detail {
         let date_ordered = match row.date_ordered {
             Some(text) => Some(
-                DateTime::parse_from_rfc3339(&text)
-                    .map_err(|e| SourceError::parse(SOURCE, format!("date_ordered {text:?}: {e}")))?
-                    .with_timezone(&Utc),
+                // RFC 3339 with an offset, e.g. "2026-11-28T14:05:00.000Z".
+                text.parse::<Timestamp>().map_err(|e| {
+                    SourceError::parse(SOURCE, format!("date_ordered {text:?}: {e}"))
+                })?,
             ),
             None => None,
         };
@@ -359,7 +340,7 @@ impl BrickLinkClient {
             &url,
             &[],
             &oauth::generate_nonce(),
-            Utc::now().timestamp(),
+            Timestamp::now().as_second(),
         );
         let request = self
             .http

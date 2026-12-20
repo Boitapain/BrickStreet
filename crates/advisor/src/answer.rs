@@ -510,7 +510,7 @@ pub fn render(
                 sources.push(SourceRef {
                     fact_id: id.to_string(),
                     source: fact.source.clone(),
-                    observed_at: fact.observed_at.format("%Y-%m-%d").to_string(),
+                    observed_at: fact.observed_at.strftime("%Y-%m-%d").to_string(),
                     sample_size: fact.sample_size,
                 });
             }
@@ -564,14 +564,13 @@ fn disclaimer(lang: Lang) -> &'static str {
 mod tests {
     use super::*;
     use crate::facts::{Fact, FactValue};
-    use chrono::NaiveDate;
 
     const PRICE: &str = "price_new_sold_p50:75192-1";
     const EXIT: &str = "exit_date:75192-1";
     const SET: &str = "set_num:75192-1";
 
     fn facts() -> Facts {
-        let day = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let day = jiff::civil::date(2026, 12, 15);
         Facts::new()
             .with(
                 PRICE,
@@ -581,7 +580,7 @@ mod tests {
             .with(
                 EXIT,
                 Fact::new(
-                    FactValue::date(NaiveDate::from_ymd_opt(2027, 12, 31).unwrap()),
+                    FactValue::date(jiff::civil::date(2027, 12, 31)),
                     "Brickset exitDate",
                     day,
                 ),

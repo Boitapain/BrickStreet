@@ -20,7 +20,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
@@ -40,7 +40,7 @@ const RATE_DECIMALS: u32 = 8;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EcbRates {
     /// The day the rates apply to (not the day we downloaded them).
-    pub date: NaiveDate,
+    pub date: Date,
     /// Units of currency for 1 EUR, scaled by 10^8. EUR itself is not listed.
     rates: BTreeMap<CurrencyCode, i128>,
 }
@@ -121,7 +121,7 @@ fn div_round_half_away(numerator: i128, denominator: i128) -> i128 {
 /// Parses the content of `eurofxref-daily.xml`.
 pub fn parse_daily_xml(xml: &str) -> Result<EcbRates, SourceError> {
     let mut reader = Reader::from_str(xml);
-    let mut date: Option<NaiveDate> = None;
+    let mut date: Option<Date> = None;
     let mut rates = BTreeMap::new();
 
     loop {
@@ -133,7 +133,7 @@ pub fn parse_daily_xml(xml: &str) -> Result<EcbRates, SourceError> {
             // are both interesting; we only look at their attributes.
             Event::Start(tag) | Event::Empty(tag) if tag.local_name().as_ref() == b"Cube" => {
                 if let Some(time) = attribute(&tag, b"time")? {
-                    let parsed = NaiveDate::parse_from_str(&time, "%Y-%m-%d").map_err(|e| {
+                    let parsed = Date::strptime("%Y-%m-%d", &time).map_err(|e| {
                         SourceError::parse("ECB", format!("bad date {time:?}: {e}"))
                     })?;
                     date = Some(parsed);
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn parses_date_and_rates() {
         let rates = parse_daily_xml(FIXTURE).unwrap();
-        assert_eq!(rates.date, NaiveDate::from_ymd_opt(2026, 12, 18).unwrap());
+        assert_eq!(rates.date, jiff::civil::date(2026, 12, 18));
         assert_eq!(
             rates.rate_text(CurrencyCode::USD).as_deref(),
             Some("1.0412")

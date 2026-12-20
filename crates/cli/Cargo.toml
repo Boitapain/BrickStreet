@@ -1,5 +1,6 @@
 [package]
 name = "brickstreet-cli"
+description = "The `brickstreet` command: keys, catalog, search, watchlist, daily collection, scheduling."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +10,30 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+# Every crate of the workspace is declared here up front, so the agents that
+# fill the commands in sprint 1 do not all edit this file at the same time.
 [dependencies]
+brickstreet-core = { path = "../core" }
+brickstreet-store = { path = "../store" }
+brickstreet-sources = { path = "../sources" }
+brickstreet-collector = { path = "../collector" }
+# Command-line parsing with `#[derive(Parser)]`.
+clap = { version = "4.6", features = ["derive"] }
+# Easy error handling for a binary: any error + context messages.
+anyhow = "1"
+# Standard per-user data folder on each OS (Application Support, AppData...).
+directories = "6"
+# Async runtime for the network code of the catalog sync and the collector.
+# Only a single-threaded runtime is needed (see `context::block_on`).
+tokio = { version = "1", features = ["rt", "time"] }
+# Dates and times (UTC).
+jiff = { version = "1.1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+# Runs the compiled `brickstreet` binary in integration tests.
+assert_cmd = "2"
+predicates = "3"
+tempfile = "3"
 
 [[bin]]
 name = "brickstreet"

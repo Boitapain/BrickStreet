@@ -118,8 +118,8 @@ async fn sold_price_guide_is_parsed_and_signed() {
     // misspelled "qunatity" from the docs' example is accepted
     assert_eq!(guide.details[2].quantity, 1);
     assert_eq!(
-        guide.details[0].date_ordered.unwrap().to_rfc3339(),
-        "2026-11-02T14:05:31+00:00"
+        guide.details[0].date_ordered.unwrap().to_string(),
+        "2026-11-02T14:05:31Z"
     );
     assert_eq!(guide.details[0].buyer_country_code.as_deref(), Some("FR"));
 

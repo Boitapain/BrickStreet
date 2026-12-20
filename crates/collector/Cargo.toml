@@ -1,5 +1,6 @@
 [package]
 name = "brickstreet-collector"
+description = "Daily collection of market data, catch-up of missed days, price alerts and OS scheduling."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,3 +11,12 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+# Domain types (SetNum, Money, Source...).
+brickstreet-core = { path = "../core" }
+# Encrypted database and repositories (watchlist, snapshots, network log).
+brickstreet-store = { path = "../store" }
+# API clients and call budgets.
+brickstreet-sources = { path = "../sources" }
+# Dates of snapshots and catch-up windows (UTC).
+jiff = { version = "1.1", default-features = false, features = ["std", "serde"] }
+thiserror = "2"

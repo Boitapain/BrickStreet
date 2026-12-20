@@ -435,10 +435,9 @@ impl FactProvider for InMemoryFactProvider {
 mod tests {
     use super::*;
     use crate::facts::{Fact, FactValue};
-    use chrono::NaiveDate;
 
     fn provider() -> InMemoryFactProvider {
-        let day = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        let day = jiff::civil::date(2026, 12, 1);
         InMemoryFactProvider::new().with(
             "get_set",
             "75192-1",

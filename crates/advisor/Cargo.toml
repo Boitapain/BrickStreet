@@ -17,7 +17,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 # Dates of facts (observed_at, retirement dates). Only the calendar part is needed.
-chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+# jiff replaces chrono (flagged unmaintained by RUSTSEC-2026-0543).
+jiff = { version = "1.1", default-features = false, features = ["std", "serde"] }
 
 [dev-dependencies]
 # Fake HTTP server that pretends to be llama-server in tests.

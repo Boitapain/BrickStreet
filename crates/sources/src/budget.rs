@@ -24,7 +24,9 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use jiff::tz::Offset;
 use serde::{Deserialize, Serialize};
 
 /// What a call is for. Declared from most to least important, so
@@ -79,9 +81,9 @@ pub struct CallBudget {
     /// Percentage of the daily limit the `Retiring` priority may use.
     retiring_share: u8,
     /// The UTC day `used` refers to.
-    day: Option<NaiveDate>,
+    day: Option<Date>,
     used: u32,
-    last_call: Option<DateTime<Utc>>,
+    last_call: Option<Timestamp>,
 }
 
 impl CallBudget {
@@ -157,8 +159,8 @@ impl CallBudget {
     }
 
     /// Calls already made today (0 if the stored day is not today).
-    pub fn used_today(&self, now: DateTime<Utc>) -> u32 {
-        if self.day == Some(now.date_naive()) {
+    pub fn used_today(&self, now: Timestamp) -> u32 {
+        if self.day == Some(utc_day(now)) {
             self.used
         } else {
             0
@@ -166,13 +168,13 @@ impl CallBudget {
     }
 
     /// Calls left today for the highest priority, or `None` if unlimited.
-    pub fn remaining_today(&self, now: DateTime<Utc>) -> Option<u32> {
+    pub fn remaining_today(&self, now: Timestamp) -> Option<u32> {
         self.daily_limit
             .map(|limit| limit.saturating_sub(self.used_today(now)))
     }
 
     /// Answers "may I call now?" *without* counting the call.
-    pub fn check(&self, priority: Priority, now: DateTime<Utc>) -> BudgetDecision {
+    pub fn check(&self, priority: Priority, now: Timestamp) -> BudgetDecision {
         let used = self.used_today(now);
         if let Some(limit) = self.daily_limit
             && used >= limit
@@ -185,9 +187,10 @@ impl CallBudget {
             return BudgetDecision::ReservedForHigherPriority;
         }
         if let (Some(interval), Some(last)) = (self.min_interval, self.last_call) {
-            // `to_std` fails if `now` is before `last` (clock went back):
-            // treat that as "no time elapsed" and ask to wait the full interval.
-            let elapsed = (now - last).to_std().unwrap_or(Duration::ZERO);
+            // The conversion to `std::time::Duration` fails if `now` is before
+            // `last` (the clock went back): treat that as "no time elapsed"
+            // and ask to wait the full interval.
+            let elapsed = Duration::try_from(now.duration_since(last)).unwrap_or(Duration::ZERO);
             if elapsed < interval {
                 return BudgetDecision::WaitFor(interval - elapsed);
             }
@@ -197,10 +200,10 @@ impl CallBudget {
 
     /// Like [`check`](Self::check), but when the answer is `Allowed` the call
     /// is counted immediately. Call this right before sending the request.
-    pub fn try_acquire(&mut self, priority: Priority, now: DateTime<Utc>) -> BudgetDecision {
+    pub fn try_acquire(&mut self, priority: Priority, now: Timestamp) -> BudgetDecision {
         let decision = self.check(priority, now);
         if decision == BudgetDecision::Allowed {
-            let today = now.date_naive();
+            let today = utc_day(now);
             if self.day != Some(today) {
                 self.day = Some(today);
                 self.used = 0;
@@ -214,9 +217,9 @@ impl CallBudget {
     /// The source said "quota exceeded" even though we thought we had calls
     /// left (another app may share the key). Trust the server: mark today's
     /// budget as fully used.
-    pub fn mark_exhausted(&mut self, now: DateTime<Utc>) {
+    pub fn mark_exhausted(&mut self, now: Timestamp) {
         if let Some(limit) = self.daily_limit {
-            self.day = Some(now.date_naive());
+            self.day = Some(utc_day(now));
             self.used = limit;
         }
     }
@@ -227,7 +230,7 @@ impl CallBudget {
     /// Example: Brickset (100/day), nothing used yet, demand of 30 collection,
     /// 70 watchlist and 50 retiring calls -> plan of 30, 55, 0 (the watchlist
     /// stops at 85 calls in total; retiring would need total < 60).
-    pub fn plan(&self, now: DateTime<Utc>, demand: Demand) -> Plan {
+    pub fn plan(&self, now: Timestamp, demand: Demand) -> Plan {
         let Some(_) = self.daily_limit else {
             return demand; // No daily cap: everybody gets what they asked.
         };
@@ -246,13 +249,19 @@ impl CallBudget {
     }
 }
 
+/// The calendar day of `now` in UTC (our quota day, see the module docs).
+fn utc_day(now: Timestamp) -> Date {
+    Offset::UTC.to_datetime(now).date()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use jiff::SignedDuration;
 
-    fn at(day: u32, hour: u32, min: u32, sec: u32) -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 12, day, hour, min, sec).unwrap()
+    fn at(day: i8, hour: i8, min: i8, sec: i8) -> Timestamp {
+        let civil = jiff::civil::date(2026, 12, day).at(hour, min, sec, 0);
+        Offset::UTC.to_timestamp(civil).unwrap()
     }
 
     #[test]
@@ -330,12 +339,12 @@ mod tests {
             b.try_acquire(Priority::Collection, t0),
             BudgetDecision::Allowed
         );
-        let t1 = t0 + chrono::Duration::milliseconds(400);
+        let t1 = t0 + SignedDuration::from_millis(400);
         assert_eq!(
             b.try_acquire(Priority::Collection, t1),
             BudgetDecision::WaitFor(Duration::from_millis(600))
         );
-        let t2 = t0 + chrono::Duration::seconds(1);
+        let t2 = t0 + SignedDuration::from_secs(1);
         assert_eq!(
             b.try_acquire(Priority::Collection, t2),
             BudgetDecision::Allowed
@@ -347,7 +356,7 @@ mod tests {
         let mut b = CallBudget::rebrickable();
         let t0 = at(20, 10, 0, 0);
         b.try_acquire(Priority::Collection, t0);
-        let earlier = t0 - chrono::Duration::seconds(5);
+        let earlier = t0 - SignedDuration::from_secs(5);
         assert_eq!(
             b.check(Priority::Collection, earlier),
             BudgetDecision::WaitFor(Duration::from_secs(1))
