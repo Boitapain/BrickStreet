@@ -254,7 +254,9 @@ mod tests {
 
     fn job(dir: &Path) -> DailyJob {
         DailyJob {
-            program: PathBuf::from("/Applications/Brick & Street/brickstreet"),
+            // Built from the temp dir so it is absolute on every OS
+            // (`/Applications/...` has no drive letter, so it is relative on Windows).
+            program: dir.join("Brick & Street").join("brickstreet"),
             data_dir: dir.join("data"),
             hour: 9,
             minute: 5,
@@ -266,7 +268,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let plist = job(dir.path()).launchd_plist();
         assert!(plist.contains("<string>io.github.brickstreet.collect</string>"));
-        assert!(plist.contains("<string>/Applications/Brick &amp; Street/brickstreet</string>"));
+        assert!(plist.contains("Brick &amp; Street"));
+        assert!(!plist.contains("Brick & Street"), "& must be escaped");
         assert!(plist.contains("<string>collect</string>"));
         assert!(plist.contains("<key>Hour</key>\n        <integer>9</integer>"));
         assert!(plist.contains("<key>Minute</key>\n        <integer>5</integer>"));
