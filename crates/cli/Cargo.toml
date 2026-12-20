@@ -28,6 +28,13 @@ directories = "6"
 tokio = { version = "1", features = ["rt", "time"] }
 # Dates and times (UTC).
 jiff = { version = "1.1", default-features = false, features = ["std"] }
+# Reads an API key from the terminal without showing it (`keys set`).
+rpassword = "7"
+# Wipes the typed API key from memory once it is stored.
+zeroize = "1.8"
+# `status --json`: machine-readable output.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [dev-dependencies]
 # Runs the compiled `brickstreet` binary in integration tests.

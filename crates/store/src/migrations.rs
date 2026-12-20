@@ -16,8 +16,10 @@
 //! number and a file; a test below checks that versions are 1, 2, 3... with
 //! no gap, so 0003 can only land once 0002 exists):
 //!
-//! - `0002_catalog.sql`   — catalog agent (themes, search support for `sets`).
-//! - `0003_collector.sql` — collector agent (whatever the daily collection needs).
+//! - `0002_collector.sql` — collector agent: sales dedup index, `skipped`
+//!   status + `detail` in `collection_runs`, `exchange_rates`, `external_ids`,
+//!   `collector_state`.
+//! - `0003_...`           — next free number (catalog agent, if it needs one).
 
 use rusqlite::Connection;
 
@@ -28,8 +30,7 @@ use crate::error::StoreError;
 /// the `versions_are_consecutive` test).
 const MIGRATIONS: &[(i64, &str)] = &[
     (1, include_str!("migrations/0001_initial.sql")),
-    // (2, include_str!("migrations/0002_catalog.sql")),   reserved: catalog agent
-    // (3, include_str!("migrations/0003_collector.sql")), reserved: collector agent
+    (2, include_str!("migrations/0002_collector.sql")),
 ];
 
 /// The schema version this build of BrickStreet expects.

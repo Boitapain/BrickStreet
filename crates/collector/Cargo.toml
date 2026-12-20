@@ -20,3 +20,14 @@ brickstreet-sources = { path = "../sources" }
 # Dates of snapshots and catch-up windows (UTC).
 jiff = { version = "1.1", default-features = false, features = ["std", "serde"] }
 thiserror = "2"
+# Budgets and collector state are saved as JSON between runs.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Waiting between calls when a source asks for a pause (throttled budgets).
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+# Fake HTTP servers: tests never call the real APIs.
+wiremock = "0.6"
+tempfile = "3"

@@ -11,6 +11,3 @@ pub mod schedule;
 pub mod search;
 pub mod status;
 pub mod watch;
-
-/// The message of every command that is still a stub.
-pub const NOT_IMPLEMENTED: &str = "not implemented yet (sprint 1)";

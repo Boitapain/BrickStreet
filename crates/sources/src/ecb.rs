@@ -46,6 +46,13 @@ pub struct EcbRates {
 }
 
 impl EcbRates {
+    /// Units of `currency` for 1 EUR, scaled by 10^8 (e.g. `107_040_000` for
+    /// 1.0704 USD). `None` if the ECB does not publish that currency.
+    /// This exact integer is what the database stores.
+    pub fn per_eur_e8(&self, currency: CurrencyCode) -> Option<i128> {
+        self.rates.get(&currency).copied()
+    }
+
     /// Rate as a decimal string, e.g. `"1.0412"` for USD. `"1"` for EUR.
     /// Meant for display and logs; computations use [`EcbRates::convert`].
     pub fn rate_text(&self, currency: CurrencyCode) -> Option<String> {
