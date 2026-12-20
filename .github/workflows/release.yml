@@ -1,0 +1,127 @@
+# Release pipeline. How it works for humans: docs/VERSIONING.md
+#
+# 1. On every push to main, release-please reads the Conventional Commits since
+#    the last release and opens (or updates) a "chore: release X.Y.Z" pull request
+#    that bumps every version file and the CHANGELOG.
+# 2. A second job refreshes the Cargo.lock files on that pull request, because
+#    release-please edits the manifests but not the lockfiles.
+# 3. Merging that pull request makes release-please tag vX.Y.Z and publish the
+#    GitHub Release; the build job then attaches the macOS, Windows and Linux
+#    installers to it.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+# Jobs ask for write access one by one below.
+permissions: {}
+
+# Never run two release pipelines at once: the second waits for the first.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # tags, releases, CHANGELOG commits
+      pull-requests: write # the release pull request
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      pr: ${{ steps.release.outputs.pr }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          # Optional secret: a fine-grained token lets CI run on the release PR.
+          # With the default token, GitHub does not trigger workflows on it.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  sync-lockfiles:
+    needs: release-please
+    if: needs.release-please.outputs.pr != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Refresh our own crate versions in both lockfiles
+        run: |
+          cargo update --workspace
+          cargo update --workspace --manifest-path app/src-tauri/Cargo.toml
+
+      - name: Commit if something changed
+        run: |
+          if git diff --quiet -- Cargo.lock app/src-tauri/Cargo.lock; then
+            echo "Lockfiles already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: sync Cargo.lock with the release version" -- Cargo.lock app/src-tauri/Cargo.lock
+          git push
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    name: installers (${{ matrix.platform }})
+    permissions:
+      contents: write # upload assets to the release
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - name: Install Linux system dependencies (Tauri v2 prerequisites)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install front-end dependencies
+        working-directory: app
+        run: npm ci
+
+      # The release already exists (release-please created it): tauri-action
+      # finds it by tag and uploads the installers, with default Tauri file names
+      # such as BrickStreet_0.1.0_aarch64.dmg. No code signing yet (PRD §7).
+      - name: Build and attach installers
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          projectPath: app
+          tagName: ${{ needs.release-please.outputs.tag_name }}
