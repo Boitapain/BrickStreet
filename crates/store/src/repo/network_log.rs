@@ -17,11 +17,13 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::Serialize;
 
 use crate::StoreError;
 
 /// One outgoing request, as stored in `network_log`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NetworkEntry {
     pub at: Timestamp,
     /// e.g. `api.bricklink.com`

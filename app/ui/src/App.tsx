@@ -1,70 +1,53 @@
-import { useEffect, useState } from "react";
-import { getAppInfo, type AppInfo } from "./api";
+// The window: a rail on the left to switch screens, the work on the right.
+// Navigation is a small piece of state: no router library needed yet.
+import { useState } from "react";
+import { Brick } from "./Brick";
+import { HealthScreen, NetworkScreen } from "./Health";
+import { SearchScreen } from "./Search";
+import { SetView } from "./SetView";
 
-function HealthPanel() {
-  const [info, setInfo] = useState<AppInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
+type Simple = "search" | "health" | "network";
+type Screen = { name: Simple } | { name: "set"; setNum: string };
 
-  useEffect(() => {
-    getAppInfo()
-      .then(setInfo)
-      .catch((e: unknown) => setError(String(e)));
-  }, []);
-
-  return (
-    <section className="panel" aria-labelledby="health-title">
-      <h2 id="health-title">Santé de l'app</h2>
-      {error && <p className="error">Impossible de joindre le cœur Rust : {error}</p>}
-      {!error && !info && <p className="muted">Chargement…</p>}
-      {info && (
-        <dl className="facts">
-          <dt>Version</dt>
-          <dd>{info.version}</dd>
-          <dt>Tauri</dt>
-          <dd>{info.tauriVersion}</dd>
-          <dt>Système</dt>
-          <dd>{info.os}</dd>
-          <dt>Architecture</dt>
-          <dd>{info.arch}</dd>
-          <dt>Télémétrie</dt>
-          <dd>
-            <span className={info.telemetry ? "badge badge-warn" : "badge badge-ok"}>
-              {info.telemetry ? "activée" : "aucune"}
-            </span>
-          </dd>
-        </dl>
-      )}
-    </section>
-  );
-}
+const NAV: { name: Simple; label: string }[] = [
+  { name: "search", label: "Sets" },
+  { name: "health", label: "Santé des données" },
+  { name: "network", label: "Journal réseau" },
+];
 
 export default function App() {
+  const [screen, setScreen] = useState<Screen>({ name: "search" });
+  const current = screen.name === "set" ? "search" : screen.name;
+
   return (
-    <div className="shell">
-      <header className="header">
-        <h1 className="title">BrickStreet</h1>
-        <p className="muted">Signaux de marché pour sets de briques, 100 % en local.</p>
-      </header>
+    <div className="app">
+      <aside className="rail studs">
+        <div className="brand">
+          <Brick color="#ffcf00" size={32} />
+          BrickStreet
+        </div>
+        <nav className="nav" aria-label="Écrans">
+          {NAV.map((item) => (
+            <button
+              key={item.name}
+              aria-current={current === item.name ? "page" : undefined}
+              onClick={() => setScreen({ name: item.name })}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <p className="rail-foot">
+          100 % local. LEGO® est une marque du groupe LEGO, qui ne parraine ni n'approuve ce projet.
+        </p>
+      </aside>
 
-      <main className="main">
-        <form className="search" role="search" onSubmit={(e) => e.preventDefault()}>
-          <label htmlFor="search-input" className="sr-only">
-            Rechercher un set
-          </label>
-          <input
-            id="search-input"
-            type="search"
-            placeholder="Rechercher un set (ex. 10294) — bientôt disponible"
-            disabled
-          />
-        </form>
-
-        <HealthPanel />
+      <main className="work">
+        {screen.name === "search" && <SearchScreen onOpen={(setNum) => setScreen({ name: "set", setNum })} />}
+        {screen.name === "set" && <SetView setNum={screen.setNum} onBack={() => setScreen({ name: "search" })} />}
+        {screen.name === "health" && <HealthScreen />}
+        {screen.name === "network" && <NetworkScreen />}
       </main>
-
-      <footer className="footer muted">
-        LEGO® est une marque du groupe LEGO, qui ne parraine ni n'approuve ce projet.
-      </footer>
     </div>
   );
 }

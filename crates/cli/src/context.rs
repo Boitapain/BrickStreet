@@ -25,25 +25,15 @@
 //! these variables with real data: a key passed in the environment is not secret.
 
 use std::cell::{RefCell, RefMut};
-use std::env;
-use std::fs;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, anyhow, bail};
-use brickstreet_store::{
-    DB_KEY_NAME, Database, KeyringStore, MemoryStore, SecretKey, SecretStore, load_or_create_db_key,
+use anyhow::{Context, anyhow};
+use brickstreet_store::location;
+pub use brickstreet_store::location::{
+    DATA_DIR_ENV, DB_FILE_NAME, SECRET_STORE_ENV, TEST_DB_KEY_ENV, default_data_dir,
 };
-use directories::ProjectDirs;
-
-/// Overrides the data folder.
-pub const DATA_DIR_ENV: &str = "BRICKSTREET_DATA_DIR";
-/// `keyring` (default) or `memory` (tests only).
-pub const SECRET_STORE_ENV: &str = "BRICKSTREET_SECRET_STORE";
-/// Test-only database key, honoured only with the memory secret store.
-pub const TEST_DB_KEY_ENV: &str = "BRICKSTREET_TEST_DB_KEY";
-/// File name of the encrypted database inside the data folder.
-pub const DB_FILE_NAME: &str = "brickstreet.db";
+use brickstreet_store::{Database, SecretStore};
 
 /// Shared state for one run of the `brickstreet` command.
 pub struct AppContext {
@@ -57,14 +47,10 @@ pub struct AppContext {
 impl AppContext {
     /// Builds the context from the environment variables documented above.
     pub fn from_env() -> anyhow::Result<Self> {
-        let data_dir = match env::var_os(DATA_DIR_ENV).filter(|dir| !dir.is_empty()) {
-            Some(dir) => PathBuf::from(dir),
-            None => default_data_dir()?,
-        };
-        Ok(Self::new(data_dir, secret_store_from_env()?))
+        let data_dir = location::data_dir_from_env()?;
+        Ok(Self::new(data_dir, location::secret_store_from_env()?))
     }
 
-    /// Builds a context from explicit parts (handy in tests).
     pub fn new(data_dir: PathBuf, secrets: Box<dyn SecretStore>) -> Self {
         Self {
             data_dir,
@@ -80,7 +66,7 @@ impl AppContext {
 
     /// Full path of the encrypted database file.
     pub fn db_path(&self) -> PathBuf {
-        self.data_dir.join(DB_FILE_NAME)
+        location::db_path(&self.data_dir)
     }
 
     /// Where API keys and the database key are kept (OS keychain by default).
@@ -110,56 +96,11 @@ impl AppContext {
     }
 
     fn open_db(&self) -> anyhow::Result<Database> {
-        fs::create_dir_all(&self.data_dir)
-            .with_context(|| format!("cannot create {}", self.data_dir.display()))?;
-        let path = self.db_path();
-
-        // A database without its key is unreadable. Creating a fresh key here
-        // would not help, and would hide the real problem: say it clearly.
-        let key_is_stored = self
-            .secrets
-            .get(DB_KEY_NAME)
-            .context("cannot read the database key from the secret store")?
-            .is_some();
-        if path.exists() && !key_is_stored {
-            bail!(
-                "{} exists but its key is missing from the secret store; \
-                 the database cannot be decrypted without it",
-                path.display()
-            );
-        }
-
-        let key = load_or_create_db_key(self.secrets.as_ref())
-            .context("cannot load or create the database key")?;
-        Database::open(&path, &key)
-            .with_context(|| format!("cannot open the database {}", path.display()))
-    }
-}
-
-/// The OS data folder for BrickStreet, e.g. on macOS
-/// `~/Library/Application Support/io.github.brickstreet.BrickStreet`.
-pub fn default_data_dir() -> anyhow::Result<PathBuf> {
-    let dirs = ProjectDirs::from("io.github", "brickstreet", "BrickStreet")
-        .context("cannot find the home folder to store BrickStreet data")?;
-    Ok(dirs.data_dir().to_path_buf())
-}
-
-/// Picks the secret store from `BRICKSTREET_SECRET_STORE` (see module docs).
-fn secret_store_from_env() -> anyhow::Result<Box<dyn SecretStore>> {
-    let choice = env::var(SECRET_STORE_ENV).unwrap_or_default();
-    match choice.trim() {
-        "" | "keyring" => Ok(Box::new(KeyringStore::new())),
-        "memory" => {
-            let store = MemoryStore::new();
-            if let Ok(hex) = env::var(TEST_DB_KEY_ENV) {
-                // Validate now, so a typo fails here and not as "wrong key" later.
-                SecretKey::from_hex(&hex)
-                    .with_context(|| format!("{TEST_DB_KEY_ENV} must be 64 hex characters"))?;
-                store.set(DB_KEY_NAME, hex.trim())?;
-            }
-            Ok(Box::new(store))
-        }
-        other => bail!("{SECRET_STORE_ENV} must be `keyring` or `memory`, not {other:?}"),
+        // Shared with the desktop app, so both open the same file with the same key.
+        Ok(location::open_database(
+            &self.data_dir,
+            self.secrets.as_ref(),
+        )?)
     }
 }
 
@@ -182,6 +123,7 @@ pub fn block_on<F: Future>(future: F) -> anyhow::Result<F::Output> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use brickstreet_store::MemoryStore;
 
     fn memory_context(dir: &Path) -> AppContext {
         AppContext::new(dir.to_path_buf(), Box::new(MemoryStore::new()))

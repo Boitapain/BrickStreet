@@ -20,6 +20,7 @@
 
 mod db;
 mod error;
+pub mod location;
 mod migrations;
 pub mod repo;
 mod secret;

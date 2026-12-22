@@ -22,7 +22,6 @@ clap = { version = "4.6", features = ["derive"] }
 # Easy error handling for a binary: any error + context messages.
 anyhow = "1"
 # Standard per-user data folder on each OS (Application Support, AppData...).
-directories = "6"
 # Async runtime for the network code of the catalog sync and the collector.
 # Only a single-threaded runtime is needed (see `context::block_on`).
 tokio = { version = "1", features = ["rt", "time"] }

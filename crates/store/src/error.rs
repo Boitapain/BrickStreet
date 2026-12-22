@@ -45,6 +45,10 @@ pub enum StoreError {
     /// Reading or writing a secret failed.
     #[error(transparent)]
     Secret(#[from] SecretError),
+
+    /// The data folder or the secret store cannot be used (see `location`).
+    #[error("{0}")]
+    Location(String),
 }
 
 /// Errors from secret storage and key handling.

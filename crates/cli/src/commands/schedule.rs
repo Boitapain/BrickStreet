@@ -1,19 +1,19 @@
 //! `brickstreet schedule`: install, remove or inspect the daily collection task.
 //!
-//! macOS only for now (launchd). Windows and Linux arrive in sprint 2.
+//! macOS (launchd), Linux (systemd user timer) and Windows (Task Scheduler).
 
 use std::io::{BufRead, IsTerminal, Write};
 
 use anyhow::{Context, bail};
-use brickstreet_collector::schedule::{self, DailyJob, Launchctl};
+use brickstreet_collector::schedule::{DailyJob, Platform, Scheduler, SystemRunner};
 use brickstreet_store::repo::network_log;
 use clap::Subcommand;
 
-use crate::context::AppContext;
+use crate::context::{AppContext, default_data_dir};
 
 #[derive(Debug, Subcommand)]
 pub enum ScheduleCommand {
-    /// Install the daily task (macOS: a launchd user agent).
+    /// Install the daily task (launchd, systemd user timer or Task Scheduler).
     Install {
         /// Local time of the daily run, as HH:MM.
         #[arg(long, default_value = "09:00")]
@@ -29,14 +29,8 @@ pub enum ScheduleCommand {
 }
 
 pub fn run(ctx: &AppContext, command: ScheduleCommand) -> anyhow::Result<()> {
-    if !cfg!(target_os = "macos") {
-        bail!(
-            "scheduling is not supported on this system yet \
-             (planned: Task Scheduler on Windows, a systemd user timer on Linux)"
-        );
-    }
-    let agents_dir = schedule::default_agents_dir()?;
-    let launcher = Launchctl;
+    let runner = SystemRunner;
+    let scheduler = Scheduler::for_current_os(ctx.data_dir(), &runner)?;
 
     match command {
         ScheduleCommand::Install { at, yes } => {
@@ -48,38 +42,46 @@ pub fn run(ctx: &AppContext, command: ScheduleCommand) -> anyhow::Result<()> {
                 hour,
                 minute,
             };
-            let path = schedule::plist_path(&agents_dir);
             println!("This will:");
-            println!("  - write {}", path.display());
+            for file in scheduler.files() {
+                println!("  - write {}", file.display());
+            }
             println!(
                 "  - run `{} collect` every day at {hour:02}:{minute:02} (local time)",
                 job.program.display()
             );
-            println!("  - write its logs in {}", job.log_dir().display());
-            println!("  - load it with `launchctl bootstrap`");
+            if scheduler.platform != Platform::Windows {
+                println!("  - write its logs in {}", job.log_dir().display());
+            }
+            println!(
+                "  - register it with {}",
+                scheduler.platform.scheduler_name()
+            );
             if !yes && !confirm()? {
                 println!("Nothing installed.");
                 return Ok(());
             }
-            schedule::install(&job, &agents_dir, &launcher)?;
+            scheduler.install(&job, &default_data_dir()?)?;
             println!("Installed. Remove it any time with `brickstreet schedule uninstall`.");
         }
         ScheduleCommand::Uninstall => {
-            if schedule::uninstall(&agents_dir, &launcher)? {
+            if scheduler.uninstall()? {
                 println!("Daily task removed.");
             } else {
                 println!("No daily task was installed.");
             }
         }
         ScheduleCommand::Status => {
-            let state = schedule::state(&agents_dir, &launcher);
+            let state = scheduler.state();
             println!(
-                "Daily task: {}",
+                "Daily task ({}): {}",
+                scheduler.platform.scheduler_name(),
                 match (state.installed, state.loaded) {
                     (true, true) => "installed and active",
                     (true, false) =>
                         "installed but not loaded (run `brickstreet schedule install` again)",
-                    (false, _) => "not installed",
+                    (false, true) => "registered, but its file is missing (reinstall it)",
+                    (false, false) => "not installed",
                 }
             );
             let db = ctx.db()?;

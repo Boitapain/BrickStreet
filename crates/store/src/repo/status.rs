@@ -28,6 +28,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, ToSpan};
 use rusqlite::types::Type;
 use rusqlite::{Connection, Row, params};
+use serde::Serialize;
 
 use super::set_num_column;
 use crate::StoreError;
@@ -36,7 +37,8 @@ use crate::StoreError;
 pub const GAP_WINDOW_DAYS: i64 = 30;
 
 /// Everything `brickstreet status` shows about the local data.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DataStatus {
     /// Number of rows in the `sets` table (the local catalog).
     pub catalog_sets: i64,
@@ -49,7 +51,8 @@ pub struct DataStatus {
 }
 
 /// Freshness of the data of one watched set.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WatchedSetHealth {
     pub set_num: SetNum,
     /// Name of the set, from the catalog.
@@ -70,7 +73,8 @@ pub struct WatchedSetHealth {
 }
 
 /// The state of a collector run, as stored in `collection_runs.status`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum RunStatus {
     /// Started and not finished (or the process was killed).
     Running,
@@ -115,7 +119,8 @@ impl fmt::Display for RunStatus {
 }
 
 /// The latest row of `collection_runs` for one source.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RunSummary {
     pub source: Source,
     pub status: RunStatus,
@@ -129,7 +134,8 @@ pub struct RunSummary {
 }
 
 /// Number of requests sent to one host.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HostCount {
     pub host: String,
     pub requests: i64,

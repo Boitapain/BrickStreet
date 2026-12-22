@@ -26,12 +26,14 @@
 use brickstreet_core::{CurrencyCode, Money, SetNum};
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::Serialize;
 
 use super::{currency_column, ensure_set_exists, now_utc, set_num_column};
 use crate::StoreError;
 
 /// One watched set, as stored.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WatchEntry {
     pub set_num: SetNum,
     /// Name of the set, from the catalog (read-only, for display).

@@ -18,9 +18,11 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::StoreError;
 use crate::repo::{now_utc, set_num_column};
+use serde::Serialize;
 
 /// One set of the catalog, as written by a sync and read by searches.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CatalogSet {
     pub set_num: SetNum,
     pub name: String,

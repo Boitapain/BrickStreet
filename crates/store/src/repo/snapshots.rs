@@ -17,12 +17,14 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde::Serialize;
 
 use super::{currency_column, ensure_set_exists, set_num_column};
 use crate::StoreError;
 
 /// Completed sales (`sold`) or current listings (`stock`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum PriceKind {
     Sold,
     Stock,
@@ -50,7 +52,8 @@ impl PriceKind {
 ///
 /// Prices are `None` when the source had nothing to aggregate (zero sales):
 /// storing `0` would look like "free" on a chart.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub set_num: SetNum,
     pub source: Source,
@@ -71,7 +74,8 @@ pub struct Snapshot {
 }
 
 /// One dated sale (a row of `sales`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Sale {
     pub set_num: SetNum,
     pub source: Source,
@@ -86,7 +90,8 @@ pub struct Sale {
 }
 
 /// Official retail price of a set in one region (a row of `retail_prices`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RetailPrice {
     pub set_num: SetNum,
     pub region: Region,
@@ -281,31 +286,38 @@ pub fn retail_prices(conn: &Connection, set_num: &SetNum) -> Result<Vec<RetailPr
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Writes Brickset's launch and exit dates into `sets`, **if** the catalog
-/// table has `launch_date` / `exit_date` columns (the catalog schema decides;
-/// migration 1 has none). Returns `false` when the columns do not exist.
+/// Writes Brickset's launch and exit dates into `sets` (migration 3).
+/// Returns `false` if the set is not in the catalog.
 pub fn update_set_dates(
     conn: &Connection,
     set_num: &SetNum,
     launch: Option<Date>,
     exit: Option<Date>,
 ) -> Result<bool, StoreError> {
-    let mut stmt = conn.prepare("SELECT name FROM pragma_table_info('sets')")?;
-    let columns: Vec<String> = stmt
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<_, _>>()?;
-    let has = |name: &str| columns.iter().any(|c| c == name);
-    if !(has("launch_date") && has("exit_date")) {
-        return Ok(false);
-    }
     // COALESCE keeps a known date when Brickset sends none this time.
-    conn.execute(
+    let changed = conn.execute(
         "UPDATE sets SET launch_date = COALESCE(?2, launch_date),
                          exit_date   = COALESCE(?3, exit_date)
          WHERE set_num = ?1",
         params![set_num.as_str(), launch, exit],
     )?;
-    Ok(true)
+    Ok(changed > 0)
+}
+
+/// Launch and exit dates of a set, as last sent by Brickset.
+/// `(None, None)` when unknown or when the set is not in the catalog.
+pub fn set_dates(
+    conn: &Connection,
+    set_num: &SetNum,
+) -> Result<(Option<Date>, Option<Date>), StoreError> {
+    let dates = conn
+        .query_row(
+            "SELECT launch_date, exit_date FROM sets WHERE set_num = ?1",
+            params![set_num.as_str()],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    Ok(dates.unwrap_or((None, None)))
 }
 
 /// Stores one ECB rate: units of `currency` for 1 EUR, scaled by 10^8.
@@ -611,22 +623,21 @@ mod tests {
     }
 
     #[test]
-    fn set_dates_need_the_catalog_columns() {
+    fn set_dates_are_saved_and_kept_when_missing() {
         let conn = setup();
-        let launch = Some(jiff::civil::date(2017, 10, 1));
-        // Migration 1 has no launch/exit columns: nothing to update.
-        let has_columns: bool = conn
-            .query_row(
-                "SELECT COUNT(*) = 2 FROM pragma_table_info('sets')
-                 WHERE name IN ('launch_date', 'exit_date')",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
+        let launch = jiff::civil::date(2017, 10, 1);
+        let exit = jiff::civil::date(2026, 12, 31);
+        assert_eq!(set_dates(&conn, &falcon()).unwrap(), (None, None));
+        assert!(update_set_dates(&conn, &falcon(), Some(launch), Some(exit)).unwrap());
+        // A later answer without dates must not erase what we know.
+        assert!(update_set_dates(&conn, &falcon(), None, None).unwrap());
         assert_eq!(
-            update_set_dates(&conn, &falcon(), launch, None).unwrap(),
-            has_columns
+            set_dates(&conn, &falcon()).unwrap(),
+            (Some(launch), Some(exit))
         );
+
+        let unknown = SetNum::parse("1-1").unwrap();
+        assert!(!update_set_dates(&conn, &unknown, Some(launch), None).unwrap());
     }
 
     #[test]

@@ -1,48 +1,44 @@
 /*
- * Minimal, neutral styling. The real design pass comes later (Taste Skill).
- * The variables below reserve slots for the future playful palette
- * (bright primaries, rounded shapes) without committing to it yet.
- * No external fonts: system font stack only (privacy principle).
+ * BrickStreet visual identity: a lively toy look in four flat colors only,
+ * white, blue, red and yellow, the colors of the classic brick box.
+ * No black anywhere: the darkest ink is a deep blue.
+ *
+ * - Grounds: each screen opens on a colored band with brick studs (the one
+ *   texture, taken from the brick itself).
+ * - Red is the action color: the only button fill.
+ * - Buttons and the selected tab "push" like a brick pressed onto a plate.
+ * - Fredoka (rounded, OFL, bundled with the app) for titles, labels and big
+ *   numbers; the system font for reading text and tables.
+ * - No remote font or image: nothing loads from the web.
  */
 :root {
-  /* Future playful palette (placeholders, deliberately muted for now) */
-  --bs-red: #c8423b;
-  --bs-yellow: #e5b72f;
-  --bs-blue: #2f6db5;
-  --bs-green: #3f8f55;
+  --blue: #0055bf;       /* Bright Blue */
+  --blue-deep: #0a2a66;  /* ink: deep blue instead of black */
+  --blue-edge: #003b85;
+  --blue-soft: #e6effb;
+  --red: #d01012;        /* Bright Red, the action color */
+  --red-edge: #9c0b0d;
+  --yellow: #ffcf00;     /* Bright Yellow */
+  --yellow-edge: #d9a800;
+  --yellow-soft: #fff7cc;
+  --white: #ffffff;
 
-  /* Semantic tokens */
-  --bs-bg: #f6f6f4;
-  --bs-surface: #ffffff;
-  --bs-text: #1d1d1f;
-  --bs-muted: #6b6b70;
-  --bs-border: #dcdcd8;
-  --bs-accent: var(--bs-blue);
-  --bs-ok: var(--bs-green);
-  --bs-warn: var(--bs-red);
+  --ink: var(--blue-deep);
+  --muted: #4a6491;       /* a greyed blue for secondary text */
 
-  /* Shape and rhythm */
-  --bs-radius: 10px;
-  --bs-radius-pill: 999px;
-  --bs-space: 8px;
-  --bs-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 10px;
+  --radius-big: 18px;
+  --display: "Fredoka Variable", "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  color-scheme: light dark;
-  font-family: var(--bs-font);
+  color-scheme: light;
+  font-family: var(--font);
   font-size: 15px;
-  line-height: 1.5;
-  color: var(--bs-text);
-  background: var(--bs-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bs-bg: #17171a;
-    --bs-surface: #222226;
-    --bs-text: #ececef;
-    --bs-muted: #9d9da3;
-    --bs-border: #36363b;
-  }
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--white);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -53,111 +49,564 @@ body {
   margin: 0;
 }
 
-.shell {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: calc(var(--bs-space) * 4) calc(var(--bs-space) * 3);
-  gap: calc(var(--bs-space) * 3);
-}
-
-.title {
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  line-height: 1.1;
   margin: 0;
-  font-size: 1.8rem;
 }
 
-.header p {
-  margin: var(--bs-space) 0 0;
-}
-
-.main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--bs-space) * 3);
-}
-
-.search input {
-  width: 100%;
-  padding: calc(var(--bs-space) * 1.5) calc(var(--bs-space) * 2);
-  font: inherit;
-  color: inherit;
-  background: var(--bs-surface);
-  border: 1px solid var(--bs-border);
-  border-radius: var(--bs-radius);
-}
-
-.search input:focus-visible {
-  outline: 2px solid var(--bs-accent);
+:focus-visible {
+  outline: 3px solid var(--red);
   outline-offset: 2px;
-}
-
-.panel {
-  background: var(--bs-surface);
-  border: 1px solid var(--bs-border);
-  border-radius: var(--bs-radius);
-  padding: calc(var(--bs-space) * 2) calc(var(--bs-space) * 3);
-}
-
-.panel h2 {
-  margin: 0 0 calc(var(--bs-space) * 1.5);
-  font-size: 1.1rem;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--bs-space) calc(var(--bs-space) * 3);
-  margin: 0;
-}
-
-.facts dt {
-  color: var(--bs-muted);
-}
-
-.facts dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.badge {
-  display: inline-block;
-  padding: 0 var(--bs-space);
-  border-radius: var(--bs-radius-pill);
-  font-size: 0.85rem;
-  color: #fff;
-}
-
-.badge-ok {
-  background: var(--bs-ok);
-}
-
-.badge-warn {
-  background: var(--bs-warn);
-}
-
-.muted {
-  color: var(--bs-muted);
-}
-
-.error {
-  color: var(--bs-warn);
-}
-
-.footer {
-  font-size: 0.8rem;
 }
 
 .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
-  padding: 0;
-  margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Brick studs: circles on a grid, the page's one texture. */
+.studs {
+  background-image: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.1) 0 7px, transparent 7.5px);
+  background-size: 28px 28px;
+}
+
+/* On a title band the studs stay on the right: the text side is kept calm. */
+.band.studs {
+  background-image:
+    linear-gradient(90deg, var(--band) 0 50%, transparent 78%),
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.3) 0 7px, transparent 7.5px);
+  background-size: 100% 100%, 28px 28px;
+}
+
+/* ----- Layout: blue rail on the left, white work area on the right ----- */
+
+.app {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100vh;
+}
+
+.rail {
+  background-color: var(--blue);
+  color: var(--white);
+  padding: 22px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-weight: 650;
+  font-size: 1.45rem;
+  padding: 0 4px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nav button {
+  all: unset;
+  cursor: pointer;
+  font-family: var(--display);
+  font-weight: 550;
+  font-size: 1.05rem;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  color: var(--white);
+}
+
+.nav button:hover {
+  background: var(--blue-edge);
+}
+
+.nav button[aria-current="page"] {
+  background: var(--yellow);
+  color: var(--blue-deep);
+  box-shadow: 0 4px 0 var(--yellow-edge);
+}
+
+.rail-foot {
+  margin-top: auto;
+  font-size: 0.76rem;
+  color: #d6e5f9;
+  padding: 0 4px;
+}
+
+.work {
+  /* min-width: 0 lets wide tables scroll inside their block instead of widening the page. */
+  min-width: 0;
+  padding: 28px 36px 40px;
+  max-width: 1100px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: 1fr;
+  }
+  .rail {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 14px;
+    gap: 16px;
+  }
+  .nav {
+    flex-direction: row;
+  }
+  .rail-foot {
+    display: none;
+  }
+  .work {
+    padding: 18px 14px;
+  }
+}
+
+/* ----- Colored title bands ----- */
+
+.band {
+  border-radius: var(--radius-big);
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.band h1 {
+  font-size: 2.6rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.band p {
+  margin: 0;
+  font-size: 1.02rem;
+  max-width: 70ch;
+}
+
+.band.yellow {
+  --band: var(--yellow);
+  background-color: var(--yellow);
+  color: var(--blue-deep);
+}
+
+.band.red {
+  --band: var(--red);
+  background-color: var(--red);
+  color: var(--white);
+}
+
+.band.blue {
+  --band: var(--blue);
+  background-color: var(--blue);
+  color: var(--white);
+}
+
+/* ----- Blocks ----- */
+
+.block {
+  background: var(--white);
+  border: 3px solid var(--blue);
+  border-radius: var(--radius-big);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.block.red-edge {
+  border-color: var(--red);
+}
+
+.block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.block h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.block.red-edge h2 {
+  color: var(--red);
+}
+
+.explain {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin: 0;
+  max-width: 66ch;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--red);
+  font-weight: 600;
+  margin: 0;
+}
+
+/* ----- Controls ----- */
+
+.button {
+  font-family: var(--display);
+  font-size: 1.02rem;
+  font-weight: 600;
+  cursor: pointer;
   border: 0;
+  border-radius: var(--radius);
+  min-height: 44px;
+  padding: 10px 20px;
+  background: var(--red);
+  color: var(--white);
+  box-shadow: 0 4px 0 var(--red-edge);
+  transition: transform 70ms ease, box-shadow 70ms ease;
+}
+
+.button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--red-edge);
+}
+
+/* On a red band, the action button turns white with red text. */
+.button.on-color {
+  background: var(--white);
+  color: var(--red);
+  box-shadow: 0 4px 0 var(--red-edge);
+}
+
+.button.link {
+  all: unset;
+  cursor: pointer;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.search-box {
+  display: flex;
+  gap: 10px;
+}
+
+.search-box input {
+  flex: 1;
+  font: inherit;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  border: 3px solid var(--blue);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--blue-edge);
+}
+
+.search-box input::placeholder {
+  color: #7f96bd;
+}
+
+.search-box input:focus {
+  border-color: var(--red);
+  box-shadow: 0 4px 0 var(--red-edge);
+  outline: none;
+}
+
+code,
+kbd {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  background: var(--blue-soft);
+  color: var(--blue-deep);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+/* ----- Lists and tables ----- */
+
+.set-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.set-list li + li {
+  border-top: 2px solid var(--blue-soft);
+}
+
+.set-row {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 8px;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+}
+
+.set-row:hover {
+  background: var(--yellow-soft);
+}
+
+.set-row .name {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.08rem;
+}
+
+.set-row .meta {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.set-row .side {
+  color: var(--muted);
+  font-size: 0.86rem;
+  text-align: right;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+th {
+  text-align: left;
+  font-family: var(--display);
+  font-weight: 550;
+  color: var(--blue);
+  font-size: 0.88rem;
+  padding: 6px 12px 8px 0;
+  border-bottom: 2px solid var(--blue);
+}
+
+td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 2px solid var(--blue-soft);
+  vertical-align: top;
+}
+
+tr:last-child td {
+  border-bottom: 0;
+}
+
+td.num,
+th.num {
+  text-align: right;
+}
+
+/* Numbers, dates and short labels never break across lines: the table scrolls instead. */
+td.num,
+th.num,
+td.nowrap {
+  white-space: nowrap;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* ----- Set page ----- */
+
+.set-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 22px;
+  align-items: center;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px 22px;
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.facts dd small {
+  display: block;
+  font-family: var(--font);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.retire-soon,
+.retired {
+  color: var(--red);
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 0;
+}
+
+.dot.new {
+  background: var(--blue);
+}
+
+.dot.used {
+  background: var(--red);
+}
+
+.status {
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+.status.ok {
+  color: var(--blue);
+}
+
+.status.partial,
+.status.running {
+  color: #a07800; /* a deep yellow, readable on white */
+}
+
+.status.failed {
+  color: var(--red);
+}
+
+.status.skipped {
+  color: var(--muted);
+}
+
+.chart {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font);
+}
+
+.chart .grid {
+  stroke: var(--blue-soft);
+  stroke-width: 2;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.empty {
+  background: var(--yellow-soft);
+  border: 3px dashed var(--yellow-edge);
+  border-radius: var(--radius-big);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.empty p {
+  margin: 0;
+  max-width: 62ch;
+}
+
+.path {
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  word-break: break-all;
+}
+
+.footer-note {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Dev-only sample mode (see devSample.ts): impossible to mistake for real data. */
+body[data-sample="true"]::before {
+  content: "Aperçu de développement : données d'exemple inventées";
+  position: fixed;
+  z-index: 10;
+  bottom: 12px;
+  right: 12px;
+  background: var(--yellow);
+  color: var(--blue-deep);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  box-shadow: 0 3px 0 var(--yellow-edge);
+}
+
+.set-head h1 {
+  font-size: 2.2rem;
+}
+
+/* Narrow windows: the brick picture gives its room to the set name. */
+@media (max-width: 1000px) {
+  .set-head {
+    grid-template-columns: 1fr auto;
+  }
+  .set-head > svg {
+    display: none;
+  }
 }

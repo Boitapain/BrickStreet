@@ -7,7 +7,7 @@ use brickstreet_collector::clients::{Clients, Endpoints};
 use brickstreet_collector::collect;
 use brickstreet_core::{CurrencyCode, SetNum, Source};
 use brickstreet_store::repo::network_log::RunOutcome;
-use brickstreet_store::repo::watchlist;
+use brickstreet_store::repo::{snapshots, watchlist};
 use brickstreet_store::{Database, MemoryStore, SecretKey, SecretName, SecretStore};
 use jiff::Timestamp;
 use wiremock::matchers::{method, path, query_param};
@@ -155,6 +155,15 @@ async fn collects_once_per_day_without_duplicates() {
     assert_eq!(count(&db, "sales"), 4, "2 dated sales x 2 conditions");
     assert_eq!(count(&db, "retail_prices"), 3, "US, UK and DE have a price");
     assert_eq!(count(&db, "exchange_rates"), 2);
+    let falcon = SetNum::parse("75192").unwrap();
+    assert_eq!(
+        snapshots::set_dates(db.connection(), &falcon).unwrap(),
+        (
+            Some(jiff::civil::date(2017, 10, 1)),
+            Some(jiff::civil::date(2026, 12, 31))
+        ),
+        "Brickset launch and exit dates are saved"
+    );
     let logged = count(&db, "network_log");
     assert_eq!(logged, 6, "1 ECB + 1 Brickset + 4 BrickLink requests");
 

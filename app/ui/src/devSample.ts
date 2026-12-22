@@ -1,0 +1,116 @@
+// DEVELOPMENT ONLY: lets `npm run dev` show the screens in a plain browser,
+// without Tauri and without a database, to work on the design.
+// Everything here is MADE-UP SAMPLE DATA, and the window says so in a banner.
+// main.tsx loads this file only in dev mode and only outside Tauri, so it is
+// never part of the built app.
+
+const day = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0, 10);
+};
+const eur = (cents: number) => ({ minor_units: cents, currency: "EUR" });
+
+const sets = [
+  { setNum: "75192-1", name: "Millennium Falcon", year: 2017, theme: "Star Wars > Ultimate Collector Series", pieces: 7541, imageUrl: null },
+  { setNum: "10294-1", name: "Titanic", year: 2021, theme: "Icons", pieces: 9090, imageUrl: null },
+  { setNum: "10497-1", name: "Galaxy Explorer", year: 2022, theme: "Icons", pieces: 1254, imageUrl: null },
+  { setNum: "21318-1", name: "Tree House", year: 2019, theme: "Ideas", pieces: 3036, imageUrl: null },
+];
+
+const history = Array.from({ length: 24 }, (_, i) => [
+  { source: "bricklink", condition: "new", day: day(i - 24), avg: eur(71_000 + Math.round(Math.sin(i / 3) * 1500) + i * 180), sampleSize: 4 },
+  { source: "bricklink", condition: "used", day: day(i - 24), avg: eur(52_000 + Math.round(Math.cos(i / 4) * 1200) + i * 60), sampleSize: 3 },
+]).flat();
+
+const snapshot = (source: string, condition: string, kind: string, avg: number, n: number) => ({
+  setNum: "75192-1", source, condition, kind, currency: "EUR",
+  min: eur(avg - 6_000), avg: eur(avg), max: eur(avg + 9_000), qtyAvg: eur(avg - 500),
+  sampleSize: n, observedAt: day(-1), collectedAt: new Date().toISOString(),
+});
+
+const page = (setNum: string) => {
+  const set = sets.find((s) => s.setNum === setNum) ?? { ...sets[0], setNum };
+  const falcon = setNum === "75192-1";
+  return {
+    set,
+    launchDate: "2017-10-01",
+    exitDate: falcon ? day(70) : null,
+    retailPrices: [
+      { setNum, region: "US", price: { minor_units: 84_999, currency: "USD" }, firstAvailable: "2017-10-01", lastAvailable: null, source: "brickset" },
+      { setNum, region: "UK", price: { minor_units: 73_499, currency: "GBP" }, firstAvailable: "2017-10-01", lastAvailable: null, source: "brickset" },
+      { setNum, region: "DE", price: eur(84_999), firstAvailable: "2017-10-01", lastAvailable: null, source: "brickset" },
+    ],
+    latest: falcon
+      ? [
+          snapshot("bricklink", "new", "sold", 75_400, 14),
+          snapshot("bricklink", "new", "stock", 79_900, 38),
+          snapshot("bricklink", "used", "sold", 53_800, 9),
+          snapshot("bricklink", "used", "stock", 57_500, 21),
+          snapshot("brickowl", "new", "sold", 76_200, 5),
+        ]
+      : [],
+    history: falcon ? history : [],
+    recentSales: falcon
+      ? [1, 3, 4, 8, 12, 15].map((ago, i) => ({
+          setNum, source: "bricklink", condition: i % 3 ? "new" : "used",
+          unitPrice: eur(i % 3 ? 74_000 + i * 900 : 52_500), quantity: 1,
+          dateOrdered: `${day(-ago)}T10:00:00Z`, country: ["FR", "DE", "BE", "NL"][i % 4], collectedAt: "",
+        }))
+      : [],
+    watch: falcon ? { setNum, setName: set.name, currency: "EUR", targetLow: null, targetHigh: null, createdAt: "" } : null,
+  };
+};
+
+const health = {
+  catalogSets: 28_953,
+  watched: [
+    { setNum: "75192-1", setName: "Millennium Falcon", snapshots: 96, sales: 41, lastSnapshot: day(-1), windowDays: 30, missingDays: 6 },
+    { setNum: "10294-1", setName: "Titanic", snapshots: 0, sales: 0, lastSnapshot: null, windowDays: 30, missingDays: 30 },
+  ],
+  lastRuns: [
+    { source: "ecb", status: "ok", startedAt: `${day(-1)}T08:00:02Z`, finishedAt: null, callsUsed: 1, detail: null },
+    { source: "brickset", status: "ok", startedAt: `${day(-1)}T08:00:03Z`, finishedAt: null, callsUsed: 1, detail: null },
+    { source: "bricklink", status: "partial", startedAt: `${day(-1)}T08:00:04Z`, finishedAt: null, callsUsed: 120, detail: "BrickLink: daily quota used up, will continue tomorrow" },
+    { source: "brickowl", status: "skipped", startedAt: `${day(-1)}T08:00:09Z`, finishedAt: null, callsUsed: 0, detail: "no API key (brickowl_api_key)" },
+  ],
+  networkLast24h: [
+    { host: "api.bricklink.com", requests: 120 },
+    { host: "brickset.com", requests: 1 },
+    { host: "www.ecb.europa.eu", requests: 1 },
+  ],
+};
+
+const network = Array.from({ length: 12 }, (_, i) => ({
+  at: new Date(Date.now() - i * 61_000).toISOString(),
+  host: i % 4 === 0 ? "brickset.com" : "api.bricklink.com",
+  method: i % 4 === 0 ? "POST" : "GET",
+  pathRedacted: i % 4 === 0 ? "/api/v3.asmx/getSets?apiKey=REDACTED" : "/api/store/v1/items/SET/75192-1/price?guide_type=sold&new_or_used=N",
+  status: i === 5 ? 429 : 200,
+  purpose: "price snapshot",
+}));
+
+const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  app_info: () => ({ name: "BrickStreet", version: "dev", tauriVersion: "—", os: "browser", arch: "—", telemetry: false }),
+  catalog_status: () => ({ sets: 28_953, lastSync: new Date().toISOString() }),
+  catalog_search: ({ query }) =>
+    sets.filter((s) => `${s.setNum} ${s.name}`.toLowerCase().includes(String(query).toLowerCase())),
+  set_page: ({ setNum }) => page(String(setNum)),
+  watch_add: () => null,
+  watch_remove: () => true,
+  data_health: () => health,
+  network_log: () => network,
+};
+
+/** Installs a fake Tauri bridge answering with the sample data above. */
+export function installSample() {
+  (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string, args: Record<string, unknown>) => {
+      const handler = handlers[cmd];
+      if (!handler) throw new Error(`sample mode: no data for ${cmd}`);
+      return structuredClone(handler(args ?? {}));
+    },
+    transformCallback: () => 0,
+  };
+  document.body.dataset.sample = "true";
+}

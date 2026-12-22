@@ -31,6 +31,7 @@ use crate::error::StoreError;
 const MIGRATIONS: &[(i64, &str)] = &[
     (1, include_str!("migrations/0001_initial.sql")),
     (2, include_str!("migrations/0002_collector.sql")),
+    (3, include_str!("migrations/0003_set_dates.sql")),
 ];
 
 /// The schema version this build of BrickStreet expects.

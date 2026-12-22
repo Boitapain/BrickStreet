@@ -60,32 +60,33 @@ Collection of 2026-12-20 (UTC) for 3 watched sets:
 
 Les états possibles : `ok`, `partial` (quota atteint, la suite viendra demain), `skipped` (pas de clé), `failed` (erreur réseau ou réponse illisible).
 
-## La planification automatique (macOS)
+## La planification automatique
 
-Pour que la collecte tourne **tous les jours sans y penser, même écran verrouillé**, BrickStreet installe une tâche **launchd**, le planificateur intégré à macOS.
+Pour que la collecte tourne **tous les jours sans y penser, même écran verrouillé**, BrickStreet inscrit une tâche dans le planificateur intégré à ton système :
+
+| Système | Planificateur | Ce qui est écrit |
+|---|---|---|
+| macOS | launchd | `~/Library/LaunchAgents/io.github.brickstreet.collect.plist` |
+| Linux | minuteur systemd de l'utilisateur (sans `sudo`) | `~/.config/systemd/user/brickstreet-collect.service` et `.timer` |
+| Windows | Planificateur de tâches | la tâche `BrickStreet\Collect`, décrite par un fichier XML gardé dans le dossier `schedule/` de tes données |
 
 ```sh
 brickstreet schedule install
 ```
 
-La commande t'affiche exactement ce qu'elle va faire et te demande confirmation :
+La commande t'affiche exactement ce qu'elle va écrire et lancer, puis te demande confirmation. Options :
 
-- écrire le fichier `~/Library/LaunchAgents/io.github.brickstreet.collect.plist` ;
-- lancer `brickstreet collect` chaque jour à 09:00 (heure locale) ;
-- écrire les journaux dans le dossier `logs/` de tes données BrickStreet ;
-- activer la tâche avec `launchctl`.
-
-Options :
-
-- `--at 07:30` : choisir l'heure ;
+- `--at 07:30` : choisir l'heure (par défaut 09:00, heure locale) ;
 - `--yes` : ne pas demander confirmation.
 
 Bon à savoir :
 
 - **Écran verrouillé** : la tâche tourne quand même, ta session reste ouverte.
-- **Mac en veille à l'heure prévue** : launchd lance la collecte au réveil.
-- **Mac éteint ou session fermée** : pas de collecte ce jour-là. Le rattrapage des ventes BrickLink se fera à la suivante.
-- La tâche lit tes clés dans le trousseau macOS. Au premier lancement, macOS peut te demander d'autoriser `brickstreet` à y accéder : choisis « Toujours autoriser ».
+- **Ordinateur en veille ou éteint à l'heure prévue** : la collecte est lancée dès que possible après (au réveil sur macOS, au démarrage suivant sous Linux grâce à `Persistent=true`, dès que possible sous Windows grâce à « StartWhenAvailable »). Les ventes BrickLink des jours manqués sont de toute façon rattrapées.
+- **Session fermée** : pas de collecte, car la tâche a besoin de tes clés, rangées dans le trousseau de ta session.
+- Au premier lancement, macOS peut te demander d'autoriser `brickstreet` à accéder au trousseau : choisis « Toujours autoriser ».
+- Sous Windows, la tâche utilise le dossier de données par défaut. Si tu as défini `BRICKSTREET_DATA_DIR`, l'installation refuse et te l'explique.
+- Journaux : dossier `logs/` de tes données (macOS et Linux). Sous Windows, le résultat de chaque collecte se lit dans l'écran « Santé des données » de l'app ou avec `brickstreet status`.
 
 Vérifier l'état :
 
@@ -98,5 +99,3 @@ Retirer la tâche :
 ```sh
 brickstreet schedule uninstall
 ```
-
-**Windows et Linux** : pas encore pris en charge (prévu au sprint 2 : Planificateur de tâches sous Windows, minuteur systemd sous Linux). En attendant, lance `brickstreet collect` à la main ou depuis ton propre planificateur.

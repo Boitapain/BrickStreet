@@ -14,6 +14,7 @@
 
 pub mod catalog;
 pub mod network_log;
+pub mod set_page;
 pub mod snapshots;
 pub mod status;
 pub mod watchlist;
