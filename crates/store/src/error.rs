@@ -70,4 +70,9 @@ pub enum SecretError {
     /// Argon2 rejected the passphrase derivation input (e.g. salt too short).
     #[error("passphrase key derivation failed: {0}")]
     KeyDerivation(argon2::Error),
+
+    /// The keychain item holding every secret is not readable JSON. We refuse
+    /// to overwrite it: it holds the database key.
+    #[error("the BrickStreet keychain item is unreadable: {0}")]
+    Vault(String),
 }

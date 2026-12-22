@@ -21,6 +21,8 @@ rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl",
 jiff = { version = "1.1", default-features = false, features = ["std", "serde"] }
 # Read models are sent to the desktop app as JSON.
 serde = { version = "1", features = ["derive"] }
+# The keychain vault is one JSON object (see secret::VaultStore).
+serde_json = "1"
 # OS keychain: macOS Keychain, Windows Credential Manager, Linux Secret Service.
 # The default `v1` feature picks the right native store for each OS.
 keyring = "4.2"
@@ -37,6 +39,5 @@ thiserror = "2"
 
 [dev-dependencies]
 # Checks the JSON shape the desktop app receives.
-serde_json = "1"
 # Temporary directories for tests, deleted automatically.
 tempfile = "3"

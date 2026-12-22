@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 
 use crate::{
-    DB_KEY_NAME, Database, KeyringStore, MemoryStore, SecretKey, SecretStore, StoreError,
-    load_or_create_db_key,
+    DB_KEY_NAME, Database, KeyringStore, MemoryStore, SecretKey, SecretName, SecretStore,
+    StoreError, VaultStore, load_or_create_db_key,
 };
 
 pub const DATA_DIR_ENV: &str = "BRICKSTREET_DATA_DIR";
@@ -47,7 +47,7 @@ pub fn data_dir_from_env() -> Result<PathBuf, StoreError> {
 pub fn secret_store_from_env() -> Result<Box<dyn SecretStore + Send + Sync>, StoreError> {
     let choice = env::var(SECRET_STORE_ENV).unwrap_or_default();
     match choice.trim() {
-        "" | "keyring" => Ok(Box::new(KeyringStore::new())),
+        "" | "keyring" => Ok(Box::new(keychain_vault())),
         "memory" => {
             let store = MemoryStore::new();
             if let Ok(hex) = env::var(TEST_DB_KEY_ENV) {
@@ -89,6 +89,19 @@ pub fn open_database(data_dir: &Path, secrets: &dyn SecretStore) -> Result<Datab
     }
     let key = load_or_create_db_key(secrets)?;
     Database::open(&path, &key)
+}
+
+/// The OS keychain, with every secret in one item (one password prompt on
+/// macOS instead of one per key). It takes over the items written by
+/// earlier versions, one per secret.
+pub fn keychain_vault() -> VaultStore<KeyringStore> {
+    let mut legacy = vec![DB_KEY_NAME.to_string()];
+    legacy.extend(
+        SecretName::all()
+            .iter()
+            .map(|name| name.as_str().to_string()),
+    );
+    VaultStore::new(KeyringStore::new(), legacy)
 }
 
 #[cfg(test)]

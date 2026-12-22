@@ -31,7 +31,7 @@ pub use error::{SecretError, StoreError};
 pub use migrations::LATEST_VERSION as SCHEMA_VERSION;
 pub use secret::{
     DB_KEY_NAME, KEY_LEN, KEYRING_SERVICE, KeyringStore, MemoryStore, SALT_LEN, SecretKey,
-    SecretStore, generate_salt, load_or_create_db_key,
+    SecretStore, VAULT_NAME, VaultStore, generate_salt, load_or_create_db_key,
 };
 pub use secret_names::{SecretName, UnknownSecretName};
 

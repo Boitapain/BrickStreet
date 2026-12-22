@@ -3,8 +3,9 @@
 //! - [`SecretKey`] holds the 32-byte database key. It wipes itself from
 //!   memory when dropped and never prints its bytes.
 //! - [`SecretStore`] is a tiny interface over "somewhere to keep secrets".
-//!   The real app uses [`KeyringStore`] (the OS keychain); tests use
-//!   [`MemoryStore`] so they never touch the real keychain.
+//!   The real app uses a [`VaultStore`] over [`KeyringStore`] (all secrets in
+//!   one OS keychain item); tests use [`MemoryStore`] so they never touch the
+//!   real keychain.
 //! - [`load_or_create_db_key`] creates the database key on first run.
 //! - [`SecretKey::from_passphrase`] is the fallback for machines without a
 //!   keychain (for example Linux without a Secret Service daemon).
@@ -26,6 +27,9 @@ pub const DB_KEY_NAME: &str = "database-key";
 
 /// Service name used for every entry in the OS keychain.
 pub const KEYRING_SERVICE: &str = "brickstreet";
+
+/// Name of the one keychain item that holds every secret (see [`VaultStore`]).
+pub const VAULT_NAME: &str = "vault";
 
 /// Recommended salt length for [`SecretKey::from_passphrase`].
 pub const SALT_LEN: usize = 16;
@@ -212,6 +216,20 @@ impl SecretStore for KeyringStore {
     }
 }
 
+/// A shared reference to a store is a store too (lets tests give the same
+/// backend to two vaults, like the app and the CLI sharing one keychain).
+impl<S: SecretStore + ?Sized> SecretStore for &S {
+    fn get(&self, name: &str) -> Result<Option<Zeroizing<String>>, SecretError> {
+        (**self).get(name)
+    }
+    fn set(&self, name: &str, value: &str) -> Result<(), SecretError> {
+        (**self).set(name, value)
+    }
+    fn delete(&self, name: &str) -> Result<(), SecretError> {
+        (**self).delete(name)
+    }
+}
+
 /// An in-memory secret store, for tests. Nothing is persisted.
 ///
 /// The map sits behind a `Mutex` because the trait methods take `&self`
@@ -247,6 +265,130 @@ impl SecretStore for MemoryStore {
     }
 }
 
+/// Every secret in **one** item of another store, as a small JSON object.
+///
+/// Why: macOS asks for the session password once per keychain item and per
+/// program. With one item per secret (database key, Brickset key, Brick Owl
+/// key...) a single `brickstreet collect` asked three or four times. With one
+/// item it asks once, and never again after "Always Allow".
+///
+/// - Reads hit the keychain at most once per process (the vault is cached).
+/// - Writes read the vault again first, so a change made meanwhile by the
+///   other program (app or CLI) is kept, then write it back whole.
+/// - On first use, secrets stored the old way (one item each, under the
+///   `legacy` names) are moved into the vault and the old items deleted.
+///   macOS may ask one last time for each of them during that move.
+///
+/// The JSON stays small (about 1 KB with every key set), well under the
+/// Windows Credential Manager limit of 2,560 bytes.
+pub struct VaultStore<B: SecretStore> {
+    backend: B,
+    legacy: Vec<String>,
+    cache: Mutex<Option<HashMap<String, Zeroizing<String>>>>,
+}
+
+type Secrets = HashMap<String, Zeroizing<String>>;
+
+impl<B: SecretStore> VaultStore<B> {
+    /// A vault kept in `backend`, taking over the items named in `legacy`.
+    pub fn new(backend: B, legacy: Vec<String>) -> Self {
+        Self {
+            backend,
+            legacy,
+            cache: Mutex::new(None),
+        }
+    }
+
+    /// Reads the vault from the backend, moving legacy items in if it does
+    /// not exist yet.
+    fn read(&self) -> Result<Secrets, SecretError> {
+        match self.backend.get(VAULT_NAME)? {
+            Some(json) => parse_vault(&json),
+            None => self.migrate(),
+        }
+    }
+
+    /// Builds the vault from the old one-item-per-secret layout.
+    fn migrate(&self) -> Result<Secrets, SecretError> {
+        let mut secrets = Secrets::new();
+        for name in &self.legacy {
+            if let Some(value) = self.backend.get(name)? {
+                secrets.insert(name.clone(), value);
+            }
+        }
+        if !secrets.is_empty() {
+            // Write the vault first: if deleting fails, nothing is lost.
+            self.write(&secrets)?;
+            for name in secrets.keys() {
+                self.backend.delete(name)?;
+            }
+        }
+        Ok(secrets)
+    }
+
+    fn write(&self, secrets: &Secrets) -> Result<(), SecretError> {
+        let plain: std::collections::BTreeMap<&str, &str> = secrets
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        let json = Zeroizing::new(
+            serde_json::to_string(&plain).map_err(|e| SecretError::Vault(e.to_string()))?,
+        );
+        self.backend.set(VAULT_NAME, &json)
+    }
+
+    /// Runs `change` on a fresh copy of the vault, saves it, and caches it.
+    fn update(&self, change: impl FnOnce(&mut Secrets)) -> Result<(), SecretError> {
+        let mut cache = self.cache.lock().expect("VaultStore mutex poisoned");
+        let mut secrets = self.read()?;
+        change(&mut secrets);
+        self.write(&secrets)?;
+        *cache = Some(secrets);
+        Ok(())
+    }
+}
+
+fn parse_vault(json: &str) -> Result<Secrets, SecretError> {
+    let plain: HashMap<String, String> =
+        serde_json::from_str(json).map_err(|e| SecretError::Vault(e.to_string()))?;
+    // Moving each String into Zeroizing keeps the same buffer: no copy is left behind.
+    Ok(plain
+        .into_iter()
+        .map(|(name, value)| (name, Zeroizing::new(value)))
+        .collect())
+}
+
+impl<B: SecretStore> SecretStore for VaultStore<B> {
+    fn get(&self, name: &str) -> Result<Option<Zeroizing<String>>, SecretError> {
+        let mut cache = self.cache.lock().expect("VaultStore mutex poisoned");
+        if cache.is_none() {
+            *cache = Some(self.read()?);
+        }
+        Ok(cache
+            .as_ref()
+            .and_then(|secrets| secrets.get(name).cloned()))
+    }
+
+    fn set(&self, name: &str, value: &str) -> Result<(), SecretError> {
+        self.update(|secrets| {
+            secrets.insert(name.to_owned(), Zeroizing::new(value.to_owned()));
+        })
+    }
+
+    fn delete(&self, name: &str) -> Result<(), SecretError> {
+        self.update(|secrets| {
+            secrets.remove(name);
+        })
+    }
+}
+
+impl<B: SecretStore> fmt::Debug for VaultStore<B> {
+    // Never print the secrets, even in debug output.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VaultStore").finish_non_exhaustive()
+    }
+}
+
 /// Returns the database key, creating and saving a random one on first run.
 ///
 /// If a key is already stored but malformed, this returns an error instead of
@@ -262,6 +404,124 @@ pub fn load_or_create_db_key(store: &dyn SecretStore) -> Result<SecretKey, Secre
 
 #[cfg(test)]
 mod tests {
+
+    /// A backend that counts reads, to prove the vault reads the keychain once.
+    #[derive(Default)]
+    struct CountingStore {
+        inner: MemoryStore,
+        reads: Mutex<u32>,
+    }
+
+    impl SecretStore for CountingStore {
+        fn get(&self, name: &str) -> Result<Option<Zeroizing<String>>, SecretError> {
+            *self.reads.lock().unwrap() += 1;
+            self.inner.get(name)
+        }
+        fn set(&self, name: &str, value: &str) -> Result<(), SecretError> {
+            self.inner.set(name, value)
+        }
+        fn delete(&self, name: &str) -> Result<(), SecretError> {
+            self.inner.delete(name)
+        }
+    }
+
+    fn legacy() -> Vec<String> {
+        vec![
+            DB_KEY_NAME.to_string(),
+            "brickset_api_key".to_string(),
+            "brickowl_api_key".to_string(),
+        ]
+    }
+
+    #[test]
+    fn vault_keeps_every_secret_in_one_item_and_reads_it_once() {
+        let vault = VaultStore::new(CountingStore::default(), legacy());
+        vault.set("brickset_api_key", "abc").unwrap();
+        vault.set("brickowl_api_key", "def").unwrap();
+        *vault.backend.reads.lock().unwrap() = 0;
+
+        // A new process: one keychain read serves every get.
+        let fresh = VaultStore::new(vault.backend, legacy());
+        assert_eq!(
+            fresh.get("brickset_api_key").unwrap().unwrap().as_str(),
+            "abc"
+        );
+        assert_eq!(
+            fresh.get("brickowl_api_key").unwrap().unwrap().as_str(),
+            "def"
+        );
+        assert!(fresh.get("bricklink_token").unwrap().is_none());
+        assert_eq!(*fresh.backend.reads.lock().unwrap(), 1);
+        // Only the vault item exists in the backend.
+        assert!(
+            fresh
+                .backend
+                .inner
+                .get("brickset_api_key")
+                .unwrap()
+                .is_none()
+        );
+        assert!(fresh.backend.inner.get(VAULT_NAME).unwrap().is_some());
+    }
+
+    #[test]
+    fn vault_takes_over_legacy_items_and_deletes_them() {
+        let backend = MemoryStore::new();
+        backend.set(DB_KEY_NAME, "00ff").unwrap();
+        backend.set("brickset_api_key", "abc").unwrap();
+        let vault = VaultStore::new(backend, legacy());
+
+        assert_eq!(vault.get(DB_KEY_NAME).unwrap().unwrap().as_str(), "00ff");
+        assert_eq!(
+            vault.get("brickset_api_key").unwrap().unwrap().as_str(),
+            "abc"
+        );
+        assert!(vault.backend.get(DB_KEY_NAME).unwrap().is_none());
+        assert!(vault.backend.get("brickset_api_key").unwrap().is_none());
+        assert!(vault.backend.get(VAULT_NAME).unwrap().is_some());
+    }
+
+    #[test]
+    fn vault_writes_keep_changes_made_by_the_other_program() {
+        let backend = MemoryStore::new();
+        let app = VaultStore::new(&backend, legacy());
+        let cli = VaultStore::new(&backend, legacy());
+        assert!(app.get("brickset_api_key").unwrap().is_none()); // app caches an empty vault
+        cli.set("brickset_api_key", "abc").unwrap();
+        app.set("brickowl_api_key", "def").unwrap(); // must not erase the CLI's key
+        let check = VaultStore::new(&backend, legacy());
+        assert_eq!(
+            check.get("brickset_api_key").unwrap().unwrap().as_str(),
+            "abc"
+        );
+        assert_eq!(
+            check.get("brickowl_api_key").unwrap().unwrap().as_str(),
+            "def"
+        );
+    }
+
+    #[test]
+    fn vault_refuses_to_overwrite_an_unreadable_item() {
+        let backend = MemoryStore::new();
+        backend.set(VAULT_NAME, "not json").unwrap();
+        let vault = VaultStore::new(&backend, legacy());
+        assert!(matches!(
+            vault.set("brickset_api_key", "abc"),
+            Err(SecretError::Vault(_))
+        ));
+        assert_eq!(
+            backend.get(VAULT_NAME).unwrap().unwrap().as_str(),
+            "not json"
+        );
+    }
+
+    #[test]
+    fn vault_debug_output_hides_secrets() {
+        let vault = VaultStore::new(MemoryStore::new(), legacy());
+        vault.set("brickset_api_key", "super-secret").unwrap();
+        assert!(!format!("{vault:?}").contains("super-secret"));
+    }
+
     use super::*;
 
     #[test]

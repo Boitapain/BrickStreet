@@ -117,6 +117,19 @@ Si la clé n'était pas enregistrée, BrickStreet le dit simplement, sans erreur
 Le nom peut s'écrire avec des tirets ou des majuscules (`Brickset-API-Key` marche aussi).
 Un nom inconnu affiche la liste des noms valides.
 
+### Le mot de passe que macOS demande
+
+Toutes les clés, et la clé qui chiffre ta base, sont rangées dans **un seul élément** du trousseau macOS, nommé `brickstreet` / `vault`. Quand un programme BrickStreet le lit pour la première fois, macOS demande le **mot de passe de ta session Mac** : réponds **« Toujours autoriser »**, et il ne redemandera plus pour ce programme.
+
+macOS redemande une fois, et une seule, quand le programme change :
+
+- après une mise à jour de la commande (`cargo install --path crates/cli`) ;
+- pour l'app, après chaque recompilation en mode développement (`npm run tauri dev`).
+
+Après une mise à jour de la commande, lance une fois `brickstreet keys list` devant ton écran et réponds « Toujours autoriser » : sinon la collecte automatique de 09:00 resterait bloquée sur la question.
+
+Les versions avant décembre 2026 rangeaient chaque clé dans un élément séparé, d'où une question par clé. La première commande lancée avec la nouvelle version les regroupe dans `vault` et supprime les anciens éléments ; macOS peut poser la question une dernière fois par ancien élément pendant ce déménagement.
+
 ## `brickstreet status` : l'état de vos données
 
 ```sh
