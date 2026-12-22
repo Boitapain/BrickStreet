@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type AppInfo, type DataStatus, type NetworkEntry } from "./api";
 import { BoxIcon, ClockIcon, GlobeIcon, PulseIcon } from "./Icons";
+import { CountUp } from "./Motion";
 import { SOURCE_LABEL, formatDay, formatTimestamp, plural } from "./format";
 
 type RunStatus = DataStatus["lastRuns"][number]["status"];
@@ -39,6 +40,12 @@ export function HealthScreen() {
   const lastRun = runs.map((r) => r.startedAt).sort().pop();
   const missing = status?.watched.reduce((sum, w) => sum + w.missingDays, 0) ?? 0;
   const window = status?.watched.reduce((sum, w) => sum + w.windowDays, 0) ?? 0;
+  // All sources fine: blue. Some partial or skipped: yellow. One failed: red.
+  const sourcesTone = runs.some((r) => r.status === "failed")
+    ? "alert"
+    : runs.length > 0 && okSources < runs.length
+      ? "sun"
+      : "accent";
   const requests = status?.networkLast24h.reduce((sum, h) => sum + h.requests, 0) ?? 0;
 
   return (
@@ -57,39 +64,43 @@ export function HealthScreen() {
 
       {status && (
         <div className="bento">
-          <section className={`card span-3 ${runs.length > 0 && okSources < runs.length ? "" : "accent"}`}>
+          <section className={`card span-3 ${sourcesTone}`}>
             <div className="icon">
               <PulseIcon />
             </div>
             <p className="label">Sources réussies</p>
             <p className="big medium">
-              {okSources}
+              <CountUp value={okSources} />
               <span className="unit">/ {runs.length}</span>
             </p>
           </section>
           <section className="card span-3">
-            <div className="icon">
+            <div className={`icon ${missing > 0 ? "red" : "blue"}`}>
               <ClockIcon />
             </div>
             <p className="label">Jours sans relevé, 30 derniers jours</p>
             <p className={`big medium ${missing > 0 ? "down" : ""}`}>
-              {missing}
+              <CountUp value={missing} />
               <span className="unit">/ {window}</span>
             </p>
           </section>
           <section className="card span-3">
-            <div className="icon">
+            <div className="icon yellow">
               <BoxIcon />
             </div>
             <p className="label">Sets au catalogue</p>
-            <p className="big medium">{status.catalogSets.toLocaleString("fr-FR")}</p>
+            <p className="big medium">
+              <CountUp value={status.catalogSets} />
+            </p>
           </section>
           <section className="card span-3">
-            <div className="icon">
+            <div className="icon blue">
               <GlobeIcon />
             </div>
             <p className="label">Requêtes, dernières 24 h</p>
-            <p className="big medium">{requests}</p>
+            <p className="big medium">
+              <CountUp value={requests} />
+            </p>
           </section>
 
           <section className="card span-7">
@@ -115,7 +126,7 @@ export function HealthScreen() {
                         {run.detail ? ` · ${run.detail}` : ""}
                       </span>
                     </span>
-                    <span className={`pill ${STATUS_TONE[run.status]}`}>
+                    <span className={`pill ${STATUS_TONE[run.status]}${run.status === "running" ? " live" : ""}`}>
                       <span className="dot" />
                       {STATUS_LABEL[run.status]}
                     </span>

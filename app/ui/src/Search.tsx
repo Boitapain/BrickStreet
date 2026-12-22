@@ -143,7 +143,12 @@ export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
           ) : (
             <div className="set-grid">
               {watched.map((w) => (
-                <button key={w.setNum} className="set-card" onClick={() => onOpen(w.setNum)}>
+                <button
+                  key={w.setNum}
+                  className="set-card"
+                  onClick={() => onOpen(w.setNum)}
+                  style={{ "--tint": brickColor(w.setNum) } as React.CSSProperties}
+                >
                   <Brick color={brickColor(w.setNum)} size={40} />
                   <span>
                     <span className="name">{w.setName}</span>

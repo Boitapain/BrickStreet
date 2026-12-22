@@ -81,11 +81,34 @@ export function PriceChart({ history }: { history: HistoryPoint[] }) {
         {series.map((s) => {
           const color = s.condition === "new" ? "var(--blue)" : "var(--red)";
           const path = s.points.map((p, i) => `${i ? "L" : "M"}${x(p.t)},${y(p.v)}`).join(" ");
+          const first = s.points[0];
+          const last = s.points[s.points.length - 1];
+          const bottom = HEIGHT - PAD.bottom;
+          const area = `${path} L${x(last.t)},${bottom} L${x(first.t)},${bottom} Z`;
+          const gradient = `fill-${s.key.replace(/[^a-z0-9]/gi, "")}`;
           return (
             <g key={s.key}>
-              <path d={path} fill="none" stroke={color} strokeWidth="2.5" strokeDasharray={s.dashed ? "6 4" : undefined} />
+              <defs>
+                <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={color} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {!s.dashed && <path className="area" d={area} fill={`url(#${gradient})`} />}
+              {/* pathLength="1" lets the CSS draw the line from 0 to 1 whatever its real length. */}
+              <path
+                className={s.dashed ? "dashed" : "line"}
+                d={path}
+                pathLength={s.dashed ? undefined : 1}
+                fill="none"
+                stroke={color}
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                strokeDasharray={s.dashed ? "6 4" : undefined}
+              />
               {s.points.map((p) => (
-                <circle key={p.day} cx={x(p.t)} cy={y(p.v)} r="3.5" fill={color}>
+                <circle key={p.day} cx={x(p.t)} cy={y(p.v)} r="3.5" fill="#fff" stroke={color} strokeWidth="2">
                   <title>{`${s.label} — ${formatDay(p.day)} : ${money.format(p.v)}`}</title>
                 </circle>
               ))}

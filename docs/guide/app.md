@@ -33,6 +33,8 @@ Un tableau de bord sobre en cartes blanches, avec quatre couleurs seulement : bl
 - **Rouge** : les alertes (retrait proche, échec, prix en baisse).
 - **Jaune** : ce qui mérite un coup d'œil (collecte partielle, set pas encore relevé).
 
+Les cartes sont en verre dépoli, posées sur un fond de taches bleues, jaunes et rouges qui bougent doucement. À l'ouverture d'un écran, les cartes arrivent l'une après l'autre, les chiffres défilent jusqu'à leur valeur et les courbes se dessinent. Si ton système demande de réduire les animations, tout reste immobile.
+
 Les chiffres clés sont grands et fins, leur contexte est écrit petit juste en dessous. La police est celle du système (San Francisco sur Mac, Segoe UI sous Windows) : aucune police n'est chargée depuis Internet.
 
 ## Travailler le design sans Tauri

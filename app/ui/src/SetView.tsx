@@ -6,6 +6,7 @@ import { api, type Money, type RetailPrice, type SetPage, type Snapshot } from "
 import { Brick, brickColor } from "./Brick";
 import { PriceChart } from "./Chart";
 import { ClockIcon, StoreIcon, TagIcon, TrendIcon } from "./Icons";
+import { CountUp, useCountUp } from "./Motion";
 import {
   CONDITION_LABEL,
   SOURCE_LABEL,
@@ -207,12 +208,11 @@ function MarketHero({ page, onFollow, busy }: { page: SetPage; onFollow: () => v
   // The premium over the official price, only when both are in the same currency.
   const retail = page.retailPrices.find((r) => r.price.currency === avg.currency);
   const ratio = retail ? avg.minor_units / retail.price.minor_units : null;
-  const { value, unit } = splitMoney(avg);
 
   return (
     <section className="card span-7">
       <div className="card-head">
-        <div className="icon">
+        <div className="icon blue">
           <TrendIcon />
         </div>
         <span className="context">
@@ -221,10 +221,7 @@ function MarketHero({ page, onFollow, busy }: { page: SetPage; onFollow: () => v
       </div>
       <p className="label">Vendu en moyenne, {CONDITION_LABEL[top.condition].toLowerCase()}</p>
       <div className="big-row">
-        <p className="big">
-          {value}
-          <span className="unit">{unit}</span>
-        </p>
+        <BigMoney money={avg} />
         <div className="delta">
           {ratio !== null && retail && (
             <span className={`value ${ratio >= 1 ? "up" : "down"}`}>
@@ -245,6 +242,18 @@ function MarketHero({ page, onFollow, busy }: { page: SetPage; onFollow: () => v
       </div>
       {ratio !== null && <PremiumBands ratio={ratio} />}
     </section>
+  );
+}
+
+/** A price that counts up to its real value; the unit stays small. */
+function BigMoney({ money }: { money: Money }) {
+  const shown = useCountUp(money.minor_units);
+  const { value, unit } = splitMoney({ ...money, minor_units: Math.round(shown) });
+  return (
+    <p className="big">
+      {value}
+      <span className="unit">{unit}</span>
+    </p>
   );
 }
 
@@ -301,7 +310,7 @@ function RetirementCard({ exitDate, launchDate }: { exitDate: string | null; lau
         <p className="big medium">Date inconnue</p>
       ) : (
         <p className="big">
-          {amount}
+          <CountUp value={amount} />
           <span className="unit">{months ? "mois" : amount > 1 ? "jours" : "jour"}</span>
         </p>
       )}
@@ -322,7 +331,7 @@ function RetailCard({ prices }: { prices: RetailPrice[] }) {
   return (
     <section className="card span-4">
       <div className="card-head">
-        <div className="icon">
+        <div className="icon yellow">
           <StoreIcon />
         </div>
         <span className="context">Source : Brickset</span>
@@ -367,7 +376,7 @@ function MarketCard({ latest }: { latest: Snapshot[] }) {
   return (
     <section className="card span-8">
       <div className="card-head">
-        <div className="icon">
+        <div className="icon red">
           <TagIcon />
         </div>
         <span className="context">Dernier relevé de chaque source</span>

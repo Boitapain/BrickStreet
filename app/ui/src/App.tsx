@@ -1,8 +1,9 @@
 // The window: a light sidebar to switch screens, the work on the right.
 // Navigation is a small piece of state: no router library needed yet.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Brick } from "./Brick";
 import { HealthScreen, NetworkScreen } from "./Health";
+import { Backdrop } from "./Motion";
 import { SearchScreen } from "./Search";
 import { SetView } from "./SetView";
 
@@ -19,8 +20,12 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: "search" });
   const current = screen.name === "set" ? "search" : screen.name;
 
+  // A new screen starts at its top, not where the previous one was scrolled.
+  useEffect(() => window.scrollTo(0, 0), [screen]);
+
   return (
     <div className="app">
+      <Backdrop />
       <aside className="sidebar">
         <div className="brand">
           <Brick color="#d01012" size={28} />
