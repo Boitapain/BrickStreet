@@ -1,8 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-// Fredoka (OFL), bundled into the app: no request to a font service.
-import "@fontsource-variable/fredoka";
 import "./styles.css";
 
 async function start() {

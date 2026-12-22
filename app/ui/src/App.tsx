@@ -1,4 +1,4 @@
-// The window: a rail on the left to switch screens, the work on the right.
+// The window: a light sidebar to switch screens, the work on the right.
 // Navigation is a small piece of state: no router library needed yet.
 import { useState } from "react";
 import { Brick } from "./Brick";
@@ -21,9 +21,9 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="rail studs">
+      <aside className="sidebar">
         <div className="brand">
-          <Brick color="#ffcf00" size={32} />
+          <Brick color="#d01012" size={28} />
           BrickStreet
         </div>
         <nav className="nav" aria-label="Écrans">
@@ -37,8 +37,8 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <p className="rail-foot">
-          100 % local. LEGO® est une marque du groupe LEGO, qui ne parraine ni n'approuve ce projet.
+        <p className="sidebar-foot">
+          100 % local, aucune télémétrie. LEGO® est une marque du groupe LEGO, qui ne parraine ni n'approuve ce projet.
         </p>
       </aside>
 

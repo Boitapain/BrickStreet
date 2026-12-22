@@ -27,7 +27,13 @@ Pas de photo de set pour l'instant : chaque image chargée depuis Internet serai
 
 ## Le style
 
-Quatre couleurs seulement, celles de la boîte de briques : blanc, bleu, rouge, jaune. Pas de noir. Le rouge est réservé aux boutons d'action. Les titres utilisent la police Fredoka (licence OFL), intégrée à l'app : aucune police n'est chargée depuis Internet.
+Un tableau de bord sobre en cartes blanches, avec quatre couleurs seulement : blanc, bleu, rouge, jaune. Pas de noir, le texte le plus foncé est un bleu nuit.
+
+- **Bleu** : l'action (boutons, écran actif) et ce qui va bien.
+- **Rouge** : les alertes (retrait proche, échec, prix en baisse).
+- **Jaune** : ce qui mérite un coup d'œil (collecte partielle, set pas encore relevé).
+
+Les chiffres clés sont grands et fins, leur contexte est écrit petit juste en dessous. La police est celle du système (San Francisco sur Mac, Segoe UI sous Windows) : aucune police n'est chargée depuis Internet.
 
 ## Travailler le design sans Tauri
 

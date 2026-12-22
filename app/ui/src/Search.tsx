@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type CatalogSet, type CatalogStatus, type WatchedSetHealth } from "./api";
 import { Brick, brickColor } from "./Brick";
-import { formatDay, formatTimestamp, plural } from "./format";
+import { daysUntil, formatTimestamp, plural, relativeDays } from "./format";
 
 export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
   const [query, setQuery] = useState("");
@@ -44,19 +44,27 @@ export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
 
   return (
     <>
-      <div className="band yellow studs">
-        <h1>Trouver un set</h1>
-        <p>
-          {catalog && !catalogEmpty
-            ? `${plural(catalog.sets, "set", "sets")} dans ton catalogue local, mis à jour le ${formatTimestamp(catalog.lastSync)}.`
-            : "Cherche par numéro (75192) ou par nom (faucon)."}
-        </p>
-      </div>
+      <header className="greeting">
+        <div>
+          <p className="kicker">
+            {catalog && !catalogEmpty
+              ? `${plural(catalog.sets, "set", "sets")} au catalogue local · mis à jour le ${formatTimestamp(catalog.lastSync)}`
+              : "Catalogue local"}
+          </p>
+          <h1>
+            Quel set regardes-tu <span className="soft">aujourd'hui ?</span>
+          </h1>
+        </div>
+      </header>
 
-      <form className="search-box" role="search" onSubmit={(e) => {
-        e.preventDefault();
-        if (results && results.length > 0) onOpen(results[0].setNum);
-      }}>
+      <form
+        className="search"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (results && results.length > 0) onOpen(results[0].setNum);
+        }}
+      >
         <label htmlFor="search" className="sr-only">
           Numéro ou nom du set
         </label>
@@ -64,57 +72,53 @@ export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
           id="search"
           ref={input}
           type="search"
-          placeholder="75192 ou millennium falcon"
+          placeholder="Numéro ou nom : 75192, millennium falcon…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           disabled={catalogEmpty}
           autoComplete="off"
         />
+        <button className="button" type="submit" disabled={!results || results.length === 0}>
+          Ouvrir
+        </button>
       </form>
 
       {error && <p className="error">{error}</p>}
 
       {catalogEmpty && (
-        <div className="empty">
-          <p>
-            <strong>Le catalogue est vide.</strong> Il se télécharge une fois depuis Rebrickable (moins de 1 Mo), puis se met à
-            jour au plus une fois par jour. Dans un terminal :
-          </p>
-          <code>brickstreet catalog sync</code>
-          <p className="muted">Ensuite, reviens ici : la recherche marche sans connexion.</p>
-        </div>
-      )}
-
-      {results !== null && (
-        <section className="block" aria-label="Résultats">
-          {results.length === 0 ? (
-            <p className="muted">Aucun set ne correspond à « {query.trim()} ».</p>
-          ) : (
-            <SetList sets={results} onOpen={onOpen} />
-          )}
+        <section className="card">
+          <div className="empty">
+            <p>
+              <strong>Le catalogue est vide.</strong> Il se télécharge une fois depuis Rebrickable (moins de 1 Mo), puis se
+              met à jour au plus une fois par jour. Dans un terminal :
+            </p>
+            <code>brickstreet catalog sync</code>
+          </div>
         </section>
       )}
 
-      {results === null && !catalogEmpty && (
-        <section className="block red-edge">
-          <div className="block-head">
-            <h2>Sets suivis</h2>
-            <span className="muted">{plural(watched.length, "set", "sets")}</span>
+      {results !== null && (
+        <section className="card" aria-label="Résultats">
+          <div className="card-head">
+            <h2>Résultats</h2>
+            <span className="context">{plural(results.length, "set", "sets")}</span>
           </div>
-          <p className="explain">La collecte quotidienne relève les prix de ces sets. Ouvre un set et choisis « Suivre » pour l'ajouter.</p>
-          {watched.length > 0 && (
-            <ul className="set-list">
-              {watched.map((w) => (
-                <li key={w.setNum}>
-                  <button className="set-row" onClick={() => onOpen(w.setNum)}>
-                    <Brick color={brickColor(w.setNum)} />
+          {results.length === 0 ? (
+            <p className="muted">Aucun set ne correspond à « {query.trim()} ».</p>
+          ) : (
+            <ul className="rows">
+              {results.map((set) => (
+                <li key={set.setNum}>
+                  <button className="row" onClick={() => onOpen(set.setNum)}>
+                    <Brick color={brickColor(set.setNum)} size={34} />
                     <span>
-                      <span className="name">{w.setName}</span>
+                      <span className="title">{set.name}</span>
                       <br />
-                      <span className="meta num">{w.setNum}</span>
+                      <span className="sub">{[set.theme, set.year].filter(Boolean).join(" · ")}</span>
                     </span>
-                    <span className="side">
-                      {w.lastSnapshot ? `Dernier relevé le ${formatDay(w.lastSnapshot)}` : "Pas encore relevé"}
+                    <span className="end">
+                      <span className="num">{set.setNum}</span>
+                      {set.pieces ? <span className="sub">{plural(set.pieces, "pièce", "pièces")}</span> : null}
                     </span>
                   </button>
                 </li>
@@ -123,29 +127,49 @@ export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
           )}
         </section>
       )}
+
+      {results === null && !catalogEmpty && (
+        <>
+          <div className="card-head" style={{ padding: "4px 4px 0" }}>
+            <h2>Sets suivis</h2>
+            <span className="context">La collecte quotidienne relève leurs prix</span>
+          </div>
+          {watched.length === 0 ? (
+            <section className="card">
+              <p className="muted">
+                Aucun set suivi. Cherche un set, ouvre-le et choisis « Suivre » : ses prix seront relevés chaque jour.
+              </p>
+            </section>
+          ) : (
+            <div className="set-grid">
+              {watched.map((w) => (
+                <button key={w.setNum} className="set-card" onClick={() => onOpen(w.setNum)}>
+                  <Brick color={brickColor(w.setNum)} size={40} />
+                  <span>
+                    <span className="name">{w.setName}</span>
+                    <br />
+                    <span className="sub num">{w.setNum}</span>
+                  </span>
+                  <span className="foot">
+                    {w.lastSnapshot ? (
+                      <span className="pill blue">
+                        <span className="dot" />
+                        Relevé {relativeDays(daysUntil(w.lastSnapshot))}
+                      </span>
+                    ) : (
+                      <span className="pill yellow">
+                        <span className="dot" />
+                        Pas encore relevé
+                      </span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </>
   );
 }
 
-function SetList({ sets, onOpen }: { sets: CatalogSet[]; onOpen: (setNum: string) => void }) {
-  return (
-    <ul className="set-list">
-      {sets.map((set) => (
-        <li key={set.setNum}>
-          <button className="set-row" onClick={() => onOpen(set.setNum)}>
-            <Brick color={brickColor(set.setNum)} />
-            <span>
-              <span className="name">{set.name}</span>
-              <br />
-              <span className="meta">{[set.theme, set.year].filter(Boolean).join(" · ")}</span>
-            </span>
-            <span className="side num">
-              {set.setNum}
-              {set.pieces ? <><br />{plural(set.pieces, "pièce", "pièces")}</> : null}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}

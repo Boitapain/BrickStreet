@@ -3,8 +3,8 @@
 import type { HistoryPoint } from "./api";
 import { CONDITION_LABEL, SOURCE_LABEL, formatDay, moneyValue, parseDay } from "./format";
 
-const WIDTH = 640;
-const HEIGHT = 220;
+const WIDTH = 1040;
+const HEIGHT = 240;
 const PAD = { top: 12, right: 16, bottom: 26, left: 64 };
 
 interface Series {
@@ -83,7 +83,7 @@ export function PriceChart({ history }: { history: HistoryPoint[] }) {
           const path = s.points.map((p, i) => `${i ? "L" : "M"}${x(p.t)},${y(p.v)}`).join(" ");
           return (
             <g key={s.key}>
-              <path d={path} fill="none" stroke={color} strokeWidth="3" strokeDasharray={s.dashed ? "6 4" : undefined} />
+              <path d={path} fill="none" stroke={color} strokeWidth="2.5" strokeDasharray={s.dashed ? "6 4" : undefined} />
               {s.points.map((p) => (
                 <circle key={p.day} cx={x(p.t)} cy={y(p.v)} r="3.5" fill={color}>
                   <title>{`${s.label} — ${formatDay(p.day)} : ${money.format(p.v)}`}</title>
@@ -96,7 +96,7 @@ export function PriceChart({ history }: { history: HistoryPoint[] }) {
       <figcaption className="legend">
         {series.map((s) => (
           <span key={s.key}>
-            <span className={`dot ${s.condition}`} />
+            <span className={`swatch ${s.condition}`} />
             {s.label}
             {s.dashed ? " (pointillés)" : ""}
           </span>

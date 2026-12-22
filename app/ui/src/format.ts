@@ -44,6 +44,8 @@ export function daysUntil(day: string): number {
 
 export function relativeDays(days: number): string {
   if (days === 0) return "aujourd'hui";
+  if (days === -1) return "hier";
+  if (days === 1) return "demain";
   const abs = Math.abs(days);
   const text = abs < 60 ? `${abs} jours` : abs < 730 ? `${Math.round(abs / 30.4)} mois` : `${Math.round(abs / 365)} ans`;
   return days > 0 ? `dans ${text}` : `il y a ${text}`;
