@@ -27,7 +27,7 @@ hmac = "0.13"
 sha1 = "0.11"
 percent-encoding = "2"
 base64 = "0.22"
-rand = "0.9"
+rand = "0.10"
 # Rebrickable catalog dumps (CSV, optionally gzip-compressed).
 csv = "1"
 flate2 = "1"
