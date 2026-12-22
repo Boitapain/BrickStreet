@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "brickstreet-core",
  "brickstreet-sources",
@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-sources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "brickstreet-core",
@@ -428,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "argon2",
  "brickstreet-core",
