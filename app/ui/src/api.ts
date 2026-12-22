@@ -135,6 +135,46 @@ export interface NetworkEntry {
   purpose: string;
 }
 
+/** Which sets to show or follow; every field is optional. */
+export interface CatalogFilter {
+  query?: string | null;
+  /** Top-level theme such as "Star Wars"; its sub-themes are included. */
+  theme?: string | null;
+  yearFrom?: number | null;
+  yearTo?: number | null;
+  minPieces?: number | null;
+  watchedOnly?: boolean;
+}
+
+export interface ThemeCount {
+  theme: string;
+  sets: number;
+  watched: number;
+  firstYear: number | null;
+  lastYear: number | null;
+}
+
+export interface BrowseItem extends CatalogSet {
+  watched: boolean;
+}
+
+export interface BrowsePage {
+  total: number;
+  items: BrowseItem[];
+}
+
+export interface BulkOutcome {
+  matched: number;
+  changed: number;
+  watchedTotal: number;
+}
+
+/**
+ * Most sets the watchlist may hold (`MAX_WATCHED` in crates/store/src/repo/browse.rs):
+ * the daily collection can price every one of them within the sources' quotas.
+ */
+export const MAX_WATCHED = 5000;
+
 export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   catalogStatus: () => invoke<CatalogStatus>("catalog_status"),
@@ -142,6 +182,12 @@ export const api = {
   setPage: (setNum: string) => invoke<SetPage | null>("set_page", { setNum }),
   watchAdd: (setNum: string, currency: string) => invoke<void>("watch_add", { setNum, currency }),
   watchRemove: (setNum: string) => invoke<boolean>("watch_remove", { setNum }),
+  themes: () => invoke<ThemeCount[]>("catalog_themes"),
+  browse: (filter: CatalogFilter, limit: number, offset: number) =>
+    invoke<BrowsePage>("catalog_browse", { filter, limit, offset }),
+  watchMatching: (filter: CatalogFilter, currency: string) =>
+    invoke<BulkOutcome>("watch_matching", { filter, currency }),
+  unwatchMatching: (filter: CatalogFilter) => invoke<BulkOutcome>("unwatch_matching", { filter }),
   dataHealth: () => invoke<DataStatus>("data_health"),
   networkLog: (limit: number) => invoke<NetworkEntry[]>("network_log", { limit }),
 };

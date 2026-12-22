@@ -34,7 +34,9 @@ export function SetView({ setNum, onBack }: { setNum: string; onBack: () => void
       .catch((e) => setError(String(e)));
   }, [setNum]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const toggleWatch = async () => {
     if (!page) return;
@@ -52,7 +54,7 @@ export function SetView({ setNum, onBack }: { setNum: string; onBack: () => void
 
   const back = (
     <button className="back" onClick={onBack}>
-      ← Recherche
+      ← Retour
     </button>
   );
 

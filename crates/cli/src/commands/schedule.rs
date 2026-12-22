@@ -2,14 +2,13 @@
 //!
 //! macOS (launchd), Linux (systemd user timer) and Windows (Task Scheduler).
 
-use std::io::{BufRead, IsTerminal, Write};
-
 use anyhow::{Context, bail};
 use brickstreet_collector::schedule::{DailyJob, Platform, Scheduler, SystemRunner};
 use brickstreet_store::repo::network_log;
 use clap::Subcommand;
 
 use crate::context::{AppContext, default_data_dir};
+use crate::prompt::confirm;
 
 #[derive(Debug, Subcommand)]
 pub enum ScheduleCommand {
@@ -57,7 +56,7 @@ pub fn run(ctx: &AppContext, command: ScheduleCommand) -> anyhow::Result<()> {
                 "  - register it with {}",
                 scheduler.platform.scheduler_name()
             );
-            if !yes && !confirm()? {
+            if !yes && !confirm("Install?", "Not a terminal: re-run with --yes to install.")? {
                 println!("Nothing installed.");
                 return Ok(());
             }
@@ -104,19 +103,6 @@ fn parse_time(text: &str) -> anyhow::Result<(u8, u8)> {
         Some((hour, minute)) if hour < 24 && minute < 60 => Ok((hour, minute)),
         _ => bail!("invalid time {text:?}: expected HH:MM, e.g. 09:00"),
     }
-}
-
-/// Asks "Install? [y/N]". Without a terminal, answers no.
-fn confirm() -> anyhow::Result<bool> {
-    if !std::io::stdin().is_terminal() {
-        println!("Not a terminal: re-run with --yes to install.");
-        return Ok(false);
-    }
-    print!("Install? [y/N] ");
-    std::io::stdout().flush()?;
-    let mut answer = String::new();
-    std::io::stdin().lock().read_line(&mut answer)?;
-    Ok(matches!(answer.trim(), "y" | "Y" | "yes" | "oui" | "o"))
 }
 
 #[cfg(test)]

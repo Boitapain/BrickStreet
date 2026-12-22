@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use brickstreet_core::{CurrencyCode, SetNum};
+use brickstreet_store::repo::browse::{self, BrowsePage, BulkOutcome, CatalogFilter, ThemeCount};
 use brickstreet_store::repo::catalog::{self, CatalogSet};
 use brickstreet_store::repo::network_log::{self, NetworkEntry};
 use brickstreet_store::repo::set_page::{self, SetPage};
@@ -155,6 +156,44 @@ fn watch_remove(state: tauri::State<'_, AppState>, set_num: String) -> Result<bo
     state.with_db(|conn| watchlist::remove(conn, &set_num))
 }
 
+/// Every top-level theme with its number of sets and of followed sets.
+#[tauri::command]
+fn catalog_themes(state: tauri::State<'_, AppState>) -> Result<Vec<ThemeCount>, String> {
+    state.with_db(browse::themes)
+}
+
+/// One page of the catalog matching `filter` (at most 200 sets a page).
+#[tauri::command]
+fn catalog_browse(
+    state: tauri::State<'_, AppState>,
+    filter: CatalogFilter,
+    limit: u32,
+    offset: u32,
+) -> Result<BrowsePage, String> {
+    let limit = limit.min(200) as usize;
+    state.with_db(|conn| browse::browse(conn, &filter, limit, offset as usize))
+}
+
+/// Follows every set matching `filter`. Refuses past the watchlist limit.
+#[tauri::command]
+fn watch_matching(
+    state: tauri::State<'_, AppState>,
+    filter: CatalogFilter,
+    currency: String,
+) -> Result<BulkOutcome, String> {
+    let currency = CurrencyCode::parse(&currency).map_err(|e| e.to_string())?;
+    state.with_db(|conn| browse::watch_matching(conn, &filter, currency))
+}
+
+/// Stops following every followed set matching `filter`.
+#[tauri::command]
+fn unwatch_matching(
+    state: tauri::State<'_, AppState>,
+    filter: CatalogFilter,
+) -> Result<BulkOutcome, String> {
+    state.with_db(|conn| browse::unwatch_matching(conn, &filter))
+}
+
 #[tauri::command]
 fn data_health(state: tauri::State<'_, AppState>) -> Result<DataStatus, String> {
     state.with_db(|conn| status::summary(conn, Timestamp::now()))
@@ -192,6 +231,10 @@ pub fn run() {
             set_page,
             watch_add,
             watch_remove,
+            catalog_themes,
+            catalog_browse,
+            watch_matching,
+            unwatch_matching,
             data_health,
             network_log
         ])

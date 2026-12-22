@@ -40,6 +40,9 @@ export function HealthScreen() {
   const lastRun = runs.map((r) => r.startedAt).sort().pop();
   const missing = status?.watched.reduce((sum, w) => sum + w.missingDays, 0) ?? 0;
   const window = status?.watched.reduce((sum, w) => sum + w.windowDays, 0) ?? 0;
+  // With thousands of followed sets, show the 50 with the most missing days.
+  const worstWatched = [...(status?.watched ?? [])].sort((a, b) => b.missingDays - a.missingDays).slice(0, 50);
+
   // All sources fine: blue. Some partial or skipped: yellow. One failed: red.
   const sourcesTone = runs.some((r) => r.status === "failed")
     ? "alert"
@@ -166,7 +169,11 @@ export function HealthScreen() {
           <section className="card span-12">
             <div className="card-head">
               <h2>Sets suivis</h2>
-              <span className="context">BrickStreet ne comble jamais un jour manquant par un chiffre inventé</span>
+              <span className="context">
+                {status.watched.length > worstWatched.length
+                  ? `Les ${worstWatched.length} sets avec le plus de jours manquants, sur ${status.watched.length.toLocaleString("fr-FR")}`
+                  : "BrickStreet ne comble jamais un jour manquant par un chiffre inventé"}
+              </span>
             </div>
             {status.watched.length === 0 ? (
               <p className="context">Aucun set suivi.</p>
@@ -183,7 +190,7 @@ export function HealthScreen() {
                     </tr>
                   </thead>
                   <tbody>
-                    {status.watched.map((w) => (
+                    {worstWatched.map((w) => (
                       <tr key={w.setNum}>
                         <td>
                           <strong>{w.setName}</strong> <span className="muted num">{w.setNum}</span>

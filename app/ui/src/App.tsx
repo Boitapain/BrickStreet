@@ -1,27 +1,34 @@
 // The window: a light sidebar to switch screens, the work on the right.
 // Navigation is a small piece of state: no router library needed yet.
 import { useEffect, useState } from "react";
+import type { CatalogFilter } from "./api";
 import { Brick } from "./Brick";
+import { CatalogScreen } from "./Catalog";
 import { HealthScreen, NetworkScreen } from "./Health";
 import { Backdrop } from "./Motion";
 import { SearchScreen } from "./Search";
 import { SetView } from "./SetView";
 
-type Simple = "search" | "health" | "network";
-type Screen = { name: Simple } | { name: "set"; setNum: string };
+type Simple = "search" | "catalog" | "health" | "network";
+type Screen =
+  | { name: Simple; filter?: CatalogFilter }
+  | { name: "set"; setNum: string; from: Simple };
 
 const NAV: { name: Simple; label: string }[] = [
-  { name: "search", label: "Sets" },
+  { name: "search", label: "Accueil" },
+  { name: "catalog", label: "Catalogue" },
   { name: "health", label: "Santé des données" },
   { name: "network", label: "Journal réseau" },
 ];
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: "search" });
-  const current = screen.name === "set" ? "search" : screen.name;
+  const current = screen.name === "set" ? screen.from : screen.name;
 
   // A new screen starts at its top, not where the previous one was scrolled.
-  useEffect(() => window.scrollTo(0, 0), [screen]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
 
   return (
     <div className="app">
@@ -48,8 +55,23 @@ export default function App() {
       </aside>
 
       <main className="work">
-        {screen.name === "search" && <SearchScreen onOpen={(setNum) => setScreen({ name: "set", setNum })} />}
-        {screen.name === "set" && <SetView setNum={screen.setNum} onBack={() => setScreen({ name: "search" })} />}
+        {screen.name === "search" && (
+          <SearchScreen
+            onOpen={(setNum) => setScreen({ name: "set", setNum, from: "search" })}
+            onBrowse={(filter) => setScreen({ name: "catalog", filter })}
+          />
+        )}
+        {screen.name === "catalog" && (
+          <CatalogScreen
+            // A new key remounts the screen when it is opened with another filter.
+            key={JSON.stringify(screen.filter ?? {})}
+            initial={screen.filter}
+            onOpen={(setNum) => setScreen({ name: "set", setNum, from: "catalog" })}
+          />
+        )}
+        {screen.name === "set" && (
+          <SetView setNum={screen.setNum} onBack={() => setScreen({ name: screen.from })} />
+        )}
         {screen.name === "health" && <HealthScreen />}
         {screen.name === "network" && <NetworkScreen />}
       </main>

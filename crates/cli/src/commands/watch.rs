@@ -2,22 +2,29 @@
 //!
 //! ```text
 //! brickstreet watch add 75192 --below 650 --currency EUR
+//! brickstreet watch add 75192 10294 42143
+//! brickstreet watch many --theme "Star Wars" --from 2020 --min-pieces 200
+//! brickstreet watch many --theme "Star Wars" --remove
 //! brickstreet watch list
 //! brickstreet watch remove 75192
 //! ```
 
 use anyhow::{Context, bail};
 use brickstreet_core::{CurrencyCode, Money, SetNum};
+use brickstreet_store::repo::browse::{self, CatalogFilter, MAX_WATCHED};
 use brickstreet_store::repo::watchlist::{self, AddOutcome, WatchEntry};
 use clap::{Args, Subcommand};
 use jiff::tz::Offset;
 
 use crate::context::AppContext;
+use crate::prompt::confirm;
 
 #[derive(Debug, Subcommand)]
 pub enum WatchCommand {
-    /// Watch a set (or change its targets if it is already watched).
+    /// Watch one or more sets (or change their targets if already watched).
     Add(AddArgs),
+    /// Watch (or stop watching) every set matching a theme, years, pieces or words.
+    Many(ManyArgs),
     /// Show the watched sets and their targets.
     List,
     /// Stop watching a set.
@@ -29,8 +36,9 @@ pub enum WatchCommand {
 
 #[derive(Debug, Args)]
 pub struct AddArgs {
-    /// Set number, e.g. `75192` or `75192-1`.
-    pub set: SetNum,
+    /// Set numbers, e.g. `75192` or `75192-1`; several are allowed.
+    #[arg(required = true, num_args = 1..)]
+    pub sets: Vec<SetNum>,
     /// Alert when the price goes below this amount, e.g. `650` or `649.99`.
     #[arg(long, value_name = "AMOUNT")]
     pub below: Option<String>,
@@ -42,9 +50,52 @@ pub struct AddArgs {
     pub currency: CurrencyCode,
 }
 
+#[derive(Debug, Args)]
+pub struct ManyArgs {
+    /// Top-level theme, e.g. "Star Wars" (its sub-themes are included).
+    /// See the names with `brickstreet catalog themes`.
+    #[arg(long)]
+    pub theme: Option<String>,
+    /// Words that must appear in the name, or the start of a set number.
+    #[arg(long)]
+    pub search: Option<String>,
+    /// First year, included.
+    #[arg(long, value_name = "YEAR")]
+    pub from: Option<i32>,
+    /// Last year, included.
+    #[arg(long, value_name = "YEAR")]
+    pub to: Option<i32>,
+    /// Skip products with fewer pieces (books, gear, keychains...).
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    pub min_pieces: u32,
+    /// Stop watching the matching sets instead.
+    #[arg(long)]
+    pub remove: bool,
+    /// Currency of the new watches (ISO 4217 code).
+    #[arg(long, default_value = "EUR")]
+    pub currency: CurrencyCode,
+    /// Do not ask for confirmation.
+    #[arg(long)]
+    pub yes: bool,
+}
+
+impl ManyArgs {
+    fn filter(&self) -> CatalogFilter {
+        CatalogFilter {
+            query: self.search.clone(),
+            theme: self.theme.clone(),
+            year_from: self.from,
+            year_to: self.to,
+            min_pieces: Some(self.min_pieces),
+            watched_only: false,
+        }
+    }
+}
+
 pub fn run(ctx: &AppContext, command: WatchCommand) -> anyhow::Result<()> {
     match command {
         WatchCommand::Add(args) => add(ctx, args),
+        WatchCommand::Many(args) => many(ctx, args),
         WatchCommand::List => list(ctx),
         WatchCommand::Remove { set } => remove(ctx, &set),
     }
@@ -56,12 +107,62 @@ fn add(ctx: &AppContext, args: AddArgs) -> anyhow::Result<()> {
     let above = parse_amount(args.above.as_deref(), args.currency, "--above")?;
 
     let db = ctx.db()?;
-    let outcome = watchlist::add(db.connection(), &args.set, args.currency, below, above)?;
-    let verb = match outcome {
-        AddOutcome::Added => "Now watching",
-        AddOutcome::Updated => "Updated",
+    for set in &args.sets {
+        let outcome = watchlist::add(db.connection(), set, args.currency, below, above)?;
+        let verb = match outcome {
+            AddOutcome::Added => "Now watching",
+            AddOutcome::Updated => "Updated",
+        };
+        println!("{verb} {set}{}", describe_targets(below, above));
+    }
+    Ok(())
+}
+
+fn many(ctx: &AppContext, args: ManyArgs) -> anyhow::Result<()> {
+    let filter = args.filter();
+    if filter.theme.is_none()
+        && filter.query.is_none()
+        && filter.year_from.is_none()
+        && filter.year_to.is_none()
+    {
+        bail!(
+            "give at least --theme, --search, --from or --to (the whole catalog is too much to follow)"
+        );
+    }
+    let db = ctx.db()?;
+    let conn = db.connection();
+
+    // Show what matches before changing anything.
+    let page = browse::browse(conn, &filter, 5, 0)?;
+    if page.total == 0 {
+        println!("No set matches. Theme names: `brickstreet catalog themes`.");
+        return Ok(());
+    }
+    println!("{} sets match, for example:", page.total);
+    for item in &page.items {
+        let year = item.set.year.map_or(String::new(), |y| format!(" ({y})"));
+        println!("  {}  {}{year}", item.set.set_num, item.set.name);
+    }
+
+    let (question, done) = if args.remove {
+        ("Stop watching the matching sets?", "Stopped watching")
+    } else {
+        ("Watch them all?", "Now watching")
     };
-    println!("{verb} {}{}", args.set, describe_targets(below, above));
+    if !args.yes && !confirm(question, "Not a terminal: re-run with --yes.")? {
+        println!("Nothing changed.");
+        return Ok(());
+    }
+
+    let outcome = if args.remove {
+        browse::unwatch_matching(conn, &filter)?
+    } else {
+        browse::watch_matching(conn, &filter, args.currency)?
+    };
+    println!(
+        "{done} {} sets. {} sets watched in total (limit {MAX_WATCHED}).",
+        outcome.changed, outcome.watched_total
+    );
     Ok(())
 }
 

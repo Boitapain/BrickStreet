@@ -12,6 +12,7 @@
 //!   dates as `'YYYY-MM-DD'`. With the `jiff` feature of `rusqlite`,
 //!   `jiff::Timestamp` and `jiff::civil::Date` can be bound and read directly.
 
+pub mod browse;
 pub mod catalog;
 pub mod network_log;
 pub mod set_page;

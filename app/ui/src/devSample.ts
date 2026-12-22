@@ -90,14 +90,81 @@ const network = Array.from({ length: 12 }, (_, i) => ({
   purpose: "price snapshot",
 }));
 
+// A made-up catalog of a few hundred sets, to try the catalog screen.
+const THEMES = ["Star Wars", "City", "Technic", "Friends", "Ninjago", "Creator", "Icons", "Harry Potter", "Ideas", "Speed Champions"];
+const NAMES = ["Starter Set", "Headquarters", "Rescue Truck", "Castle", "Race Car", "Space Shuttle", "Treehouse", "Market", "Dragon", "Fighter"];
+const catalog = [
+  ...sets,
+  ...Array.from({ length: 420 }, (_, i) => ({
+    setNum: `${60000 + i * 7}-1`,
+    name: `${NAMES[i % NAMES.length]} ${Math.floor(i / NAMES.length) + 1}`,
+    year: 2026 - (i % 18),
+    theme: THEMES[(i * 7) % THEMES.length],
+    pieces: (i * 137) % 4200,
+    imageUrl: null,
+  })),
+];
+const followed = new Set(["75192-1", "10294-1"]);
+
+type Filter = { query?: string | null; theme?: string | null; yearFrom?: number | null; yearTo?: number | null; minPieces?: number | null; watchedOnly?: boolean };
+const matches = (f: Filter) =>
+  catalog.filter((s) => {
+    const top = (s.theme ?? "").split(" > ")[0];
+    return (
+      (!f.query || f.query.toLowerCase().split(/\s+/).every((w) => `${s.name} ${s.setNum}`.toLowerCase().includes(w))) &&
+      (!f.theme || top === f.theme) &&
+      (!f.yearFrom || (s.year ?? 0) >= f.yearFrom) &&
+      (!f.yearTo || (s.year ?? 0) <= f.yearTo) &&
+      (!f.minPieces || (s.pieces ?? 0) >= f.minPieces) &&
+      (!f.watchedOnly || followed.has(s.setNum))
+    );
+  });
+
 const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  catalog_themes: () =>
+    [...new Set(catalog.map((s) => (s.theme ?? "").split(" > ")[0]))]
+      .map((theme) => {
+        const inTheme = catalog.filter((s) => (s.theme ?? "").split(" > ")[0] === theme);
+        const years = inTheme.map((s) => s.year ?? 0);
+        return {
+          theme,
+          sets: inTheme.length * 37, // look like a real catalog
+          watched: inTheme.filter((s) => followed.has(s.setNum)).length,
+          firstYear: Math.min(...years),
+          lastYear: Math.max(...years),
+        };
+      })
+      .sort((a, b) => b.sets - a.sets),
+  catalog_browse: ({ filter, limit, offset }) => {
+    const found = matches(filter as Filter).sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+    const start = Number(offset);
+    return {
+      total: found.length,
+      items: found.slice(start, start + Number(limit)).map((s) => ({ ...s, watched: followed.has(s.setNum) })),
+    };
+  },
+  watch_matching: ({ filter }) => {
+    const found = matches(filter as Filter);
+    const before = followed.size;
+    found.forEach((s) => followed.add(s.setNum));
+    return { matched: found.length, changed: followed.size - before, watchedTotal: followed.size };
+  },
+  unwatch_matching: ({ filter }) => {
+    const found = matches(filter as Filter);
+    const before = followed.size;
+    found.forEach((s) => followed.delete(s.setNum));
+    return { matched: found.length, changed: before - followed.size, watchedTotal: followed.size };
+  },
   app_info: () => ({ name: "BrickStreet", version: "dev", tauriVersion: "—", os: "browser", arch: "—", telemetry: false }),
   catalog_status: () => ({ sets: 28_953, lastSync: new Date().toISOString() }),
   catalog_search: ({ query }) =>
     sets.filter((s) => `${s.setNum} ${s.name}`.toLowerCase().includes(String(query).toLowerCase())),
   set_page: ({ setNum }) => page(String(setNum)),
-  watch_add: () => null,
-  watch_remove: () => true,
+  watch_add: ({ setNum }) => {
+    followed.add(String(setNum));
+    return null;
+  },
+  watch_remove: ({ setNum }) => followed.delete(String(setNum)),
   data_health: () => health,
   network_log: () => network,
 };

@@ -1,14 +1,25 @@
 // The home screen: search the local catalog, and see the sets you follow.
 import { useEffect, useRef, useState } from "react";
-import { api, type CatalogSet, type CatalogStatus, type WatchedSetHealth } from "./api";
+import { api, type CatalogFilter, type CatalogSet, type CatalogStatus, type ThemeCount, type WatchedSetHealth } from "./api";
 import { Brick, brickColor } from "./Brick";
 import { daysUntil, formatTimestamp, plural, relativeDays } from "./format";
 
-export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
+/** Followed sets shown on the home screen; the catalog screen lists them all. */
+const HOME_WATCHED = 12;
+const TILE_TONES = ["accent", "alert", "sun"] as const;
+
+export function SearchScreen({
+  onOpen,
+  onBrowse,
+}: {
+  onOpen: (setNum: string) => void;
+  onBrowse: (filter: CatalogFilter) => void;
+}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CatalogSet[] | null>(null);
   const [catalog, setCatalog] = useState<CatalogStatus | null>(null);
   const [watched, setWatched] = useState<WatchedSetHealth[]>([]);
+  const [themes, setThemes] = useState<ThemeCount[]>([]);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -19,6 +30,7 @@ export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
       .dataHealth()
       .then((status) => setWatched(status.watched))
       .catch(() => {});
+    api.themes().then(setThemes).catch(() => {});
   }, []);
 
   // Search as you type, after a short pause.
@@ -130,19 +142,52 @@ export function SearchScreen({ onOpen }: { onOpen: (setNum: string) => void }) {
 
       {results === null && !catalogEmpty && (
         <>
+          {themes.length > 0 && (
+            <>
+              <div className="card-head" style={{ padding: "4px 4px 0" }}>
+                <h2>Explorer par thème</h2>
+                <button className="link" onClick={() => onBrowse({})}>
+                  Tout le catalogue →
+                </button>
+              </div>
+              <div className="theme-tiles">
+                {themes.slice(0, 6).map((t, i) => (
+                  <button key={t.theme} className={`card theme-tile ${TILE_TONES[i % 3]}`} onClick={() => onBrowse({ theme: t.theme })}>
+                    <span className="label">{t.theme}</span>
+                    <span className="big medium">{t.sets.toLocaleString("fr-FR")}</span>
+                    <span className="context">
+                      {t.watched > 0 ? `${t.watched.toLocaleString("fr-FR")} suivis` : "sets"}
+                      {t.firstYear && t.lastYear ? ` · ${t.firstYear}–${t.lastYear}` : ""}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
           <div className="card-head" style={{ padding: "4px 4px 0" }}>
-            <h2>Sets suivis</h2>
-            <span className="context">La collecte quotidienne relève leurs prix</span>
+            <h2>
+              Sets suivis{" "}
+              {watched.length > 0 && <span className="muted">({watched.length.toLocaleString("fr-FR")})</span>}
+            </h2>
+            {watched.length > HOME_WATCHED ? (
+              <button className="link" onClick={() => onBrowse({ watchedOnly: true })}>
+                Voir les {watched.length.toLocaleString("fr-FR")} sets suivis →
+              </button>
+            ) : (
+              <span className="context">La collecte quotidienne relève leurs prix</span>
+            )}
           </div>
           {watched.length === 0 ? (
             <section className="card">
               <p className="muted">
-                Aucun set suivi. Cherche un set, ouvre-le et choisis « Suivre » : ses prix seront relevés chaque jour.
+                Aucun set suivi. Ouvre le <strong>Catalogue</strong> pour suivre un thème entier en un clic, ou ouvre un set
+                et choisis « Suivre ».
               </p>
             </section>
           ) : (
             <div className="set-grid">
-              {watched.map((w) => (
+              {watched.slice(0, HOME_WATCHED).map((w) => (
                 <button
                   key={w.setNum}
                   className="set-card"

@@ -58,12 +58,48 @@ pub enum CatalogCommand {
         #[arg(long)]
         force: bool,
     },
+    /// List the top-level themes, with how many sets each has and how many you watch.
+    Themes,
 }
 
 pub fn run(ctx: &AppContext, command: CatalogCommand) -> anyhow::Result<()> {
     match command {
         CatalogCommand::Sync { force } => sync(ctx, force),
+        CatalogCommand::Themes => themes(ctx),
     }
+}
+
+fn themes(ctx: &AppContext) -> anyhow::Result<()> {
+    let db = ctx.db()?;
+    let themes = brickstreet_store::repo::browse::themes(db.connection())?;
+    if themes.is_empty() {
+        println!("The catalog is empty. Run `brickstreet catalog sync` first.");
+        return Ok(());
+    }
+    let width = themes
+        .iter()
+        .map(|t| t.theme.chars().count())
+        .max()
+        .unwrap_or(5)
+        .max(5);
+    println!(
+        "{:<width$}  {:>6}  {:>7}  YEARS",
+        "THEME", "SETS", "WATCHED"
+    );
+    for t in &themes {
+        let years = match (t.first_year, t.last_year) {
+            (Some(a), Some(b)) => format!("{a}-{b}"),
+            _ => "-".to_string(),
+        };
+        println!(
+            "{:<width$}  {:>6}  {:>7}  {years}",
+            t.theme, t.sets, t.watched
+        );
+    }
+    println!(
+        "\nFollow a whole theme with: brickstreet watch many --theme \"<THEME>\" --from <YEAR>"
+    );
+    Ok(())
 }
 
 /// What a sync did, for the summary printed at the end.

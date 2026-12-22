@@ -7,8 +7,10 @@
 //!
 //! - [`context`]: [`AppContext`] (data folder, secret store, database).
 //! - [`commands`]: one module per subcommand, each with a `run` function.
+//! - [`prompt`]: yes/no questions in the terminal.
 
 pub mod commands;
 pub mod context;
+pub mod prompt;
 
 pub use context::AppContext;
