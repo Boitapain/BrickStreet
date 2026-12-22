@@ -67,6 +67,22 @@ Si le catalogue est vide, la commande te le dit :
 No results — run `brickstreet catalog sync` first (the local catalog is empty).
 ```
 
+### Parcourir par thème et suivre beaucoup de sets
+
+```sh
+brickstreet catalog themes
+brickstreet catalog themes --sub
+brickstreet watch many --theme "Icons > Botanical Collection"
+brickstreet watch many --search botanical
+brickstreet watch many --theme "Star Wars" --from 2018 --min-pieces 200
+```
+
+- `catalog themes` liste les grands thèmes ; `--sub` liste les sous-thèmes, au format `Grand thème > Sous-thème`. Certaines gammes connues ne sont que des sous-thèmes chez Rebrickable : les **Botanicals** (fleurs et plantes) sont rangés dans `Icons > Botanical Collection`.
+- `watch many` montre combien de sets correspondent, avec quelques exemples, puis demande confirmation. `--theme` prend un grand thème ou un sous-thème ; `--search` cherche dans le nom **et** dans le thème.
+- On peut suivre au plus 5 000 sets : au-delà, Brick Owl ne pourrait plus relever chaque set tous les jours.
+
+Dans l'app, l'écran **Catalogue** fait la même chose ; la pastille **✿ Botanicals** et la tuile de l'accueil ouvrent directement la gamme.
+
 ## À quelle fréquence le mettre à jour ?
 
 Rebrickable régénère ses fichiers chaque jour, mais les nouveaux sets n'arrivent que quelques fois par mois. Une synchronisation par jour au maximum suffit largement, et c'est déjà ce que la commande impose. Tu peux la lancer à la main de temps en temps ou la laisser à la tâche quotidienne.

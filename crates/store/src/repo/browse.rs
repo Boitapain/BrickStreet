@@ -34,7 +34,8 @@ pub const MAX_WATCHED: u64 = 5_000;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CatalogFilter {
-    /// Words that must all appear in the name, or the start of a set number.
+    /// Words that must all appear in the name or the theme, or the start of
+    /// a set number.
     pub query: Option<String>,
     /// A top-level theme such as "Star Wars": matches its sub-themes too.
     pub theme: Option<String>,
@@ -111,6 +112,70 @@ pub fn themes(conn: &Connection) -> Result<Vec<ThemeCount>, StoreError> {
         })
     })?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
+}
+
+/// Every sub-theme, as "Top > Sub" (deeper levels are counted in their
+/// second level), grouped by top-level theme and biggest first inside it.
+///
+/// Some well-known ranges are only sub-themes: the Botanical Collection is
+/// "Icons > Botanical Collection" in the Rebrickable catalog.
+pub fn sub_themes(conn: &Connection) -> Result<Vec<ThemeCount>, StoreError> {
+    let mut stmt = conn.prepare(
+        "SELECT s.theme, COUNT(*), COUNT(w.set_num), MIN(s.year), MAX(s.year)
+         FROM sets s LEFT JOIN watchlist w ON w.set_num = s.set_num
+         WHERE instr(s.theme, ' > ') > 0
+         GROUP BY s.theme",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(ThemeCount {
+            theme: row.get(0)?,
+            sets: row.get::<_, i64>(1)?.max(0) as u64,
+            watched: row.get::<_, i64>(2)?.max(0) as u64,
+            first_year: row.get(3)?,
+            last_year: row.get(4)?,
+        })
+    })?;
+
+    // Folding "A > B > C" into "A > B" is easier to read in Rust than in SQL.
+    let mut merged: std::collections::BTreeMap<String, ThemeCount> = Default::default();
+    for row in rows {
+        let row = row?;
+        let key: String = row
+            .theme
+            .split(" > ")
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" > ");
+        let entry = merged.entry(key.clone()).or_insert(ThemeCount {
+            theme: key,
+            sets: 0,
+            watched: 0,
+            first_year: None,
+            last_year: None,
+        });
+        entry.sets += row.sets;
+        entry.watched += row.watched;
+        entry.first_year = min_year(entry.first_year, row.first_year);
+        entry.last_year = entry.last_year.max(row.last_year);
+    }
+    let mut list: Vec<ThemeCount> = merged.into_values().collect();
+    list.sort_by(|a, b| {
+        let top = |t: &ThemeCount| t.theme.split(" > ").next().unwrap_or("").to_string();
+        top(a)
+            .cmp(&top(b))
+            .then(b.sets.cmp(&a.sets))
+            .then(a.theme.cmp(&b.theme))
+    });
+    Ok(list)
+}
+
+/// The earlier of two optional years (`None` = unknown, not "earliest").
+fn min_year(a: Option<i32>, b: Option<i32>) -> Option<i32> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, None) => a,
+        (None, b) => b,
+    }
 }
 
 /// One page of sets matching `filter`, newest first, and the total count.
@@ -257,8 +322,11 @@ fn where_clause(filter: &CatalogFilter) -> (String, Vec<Value>) {
         for word in query.split_whitespace() {
             let name = param(&mut values, Value::Text(format!("%{}%", escape_like(word))));
             let number = param(&mut values, Value::Text(format!("{}%", escape_like(word))));
+            // The theme path counts too: "botanical" finds
+            // "Icons > Botanical Collection" even when no set name says it.
             conditions.push(format!(
-                "(s.name LIKE {name} ESCAPE '\\' OR s.set_num LIKE {number} ESCAPE '\\')"
+                "(s.name LIKE {name} ESCAPE '\\' OR s.theme LIKE {name} ESCAPE '\\' \
+                 OR s.set_num LIKE {number} ESCAPE '\\')"
             ));
         }
     }
@@ -377,6 +445,54 @@ mod tests {
             themes
                 .iter()
                 .any(|t| t.theme == "Star Warsish" && t.sets == 1)
+        );
+    }
+
+    #[test]
+    fn sub_themes_fold_deep_levels_and_search_finds_theme_words() {
+        let conn = sample();
+        upsert_sets(
+            &conn,
+            [
+                set(
+                    "10280-1",
+                    "Flower Bouquet",
+                    2021,
+                    "Icons > Botanical Collection",
+                    756,
+                ),
+                set(
+                    "10311-1",
+                    "Orchid",
+                    2022,
+                    "Icons > Botanical Collection > Plants",
+                    608,
+                ),
+            ],
+        )
+        .unwrap();
+        let subs = sub_themes(&conn).unwrap();
+        let botanical = subs
+            .iter()
+            .find(|t| t.theme == "Icons > Botanical Collection")
+            .unwrap();
+        assert_eq!(botanical.sets, 2);
+        assert_eq!(
+            (botanical.first_year, botanical.last_year),
+            (Some(2021), Some(2022))
+        );
+        assert!(!subs.iter().any(|t| t.theme == "Icons"));
+
+        let filter = CatalogFilter {
+            query: Some("botanical".into()),
+            ..CatalogFilter::default()
+        };
+        assert_eq!(browse(&conn, &filter, 10, 0).unwrap().total, 2);
+        assert_eq!(
+            browse(&conn, &by_theme("Icons > Botanical Collection"), 10, 0)
+                .unwrap()
+                .total,
+            2
         );
     }
 

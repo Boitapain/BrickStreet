@@ -3,7 +3,7 @@
 // says why and what to do, and is never guessed.
 import { useCallback, useEffect, useState } from "react";
 import { api, type Money, type RetailPrice, type SetPage, type Snapshot } from "./api";
-import { Brick, brickColor } from "./Brick";
+import { SetPicture } from "./Picture";
 import { PriceChart } from "./Chart";
 import { ClockIcon, StoreIcon, TagIcon, TrendIcon } from "./Icons";
 import { CountUp, useCountUp } from "./Motion";
@@ -69,7 +69,7 @@ export function SetView({ setNum, onBack }: { setNum: string; onBack: () => void
       {back}
       <header className="greeting">
         <div style={{ display: "flex", gap: 18, alignItems: "center" }}>
-          <Brick color={brickColor(set.setNum)} size={56} />
+          <SetPicture setNum={set.setNum} variant="hero" />
           <div>
             <p className="kicker num">
               {[set.setNum, set.theme, set.year, set.pieces ? plural(set.pieces, "pièce", "pièces") : null]

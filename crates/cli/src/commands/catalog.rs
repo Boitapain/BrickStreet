@@ -59,19 +59,27 @@ pub enum CatalogCommand {
         force: bool,
     },
     /// List the top-level themes, with how many sets each has and how many you watch.
-    Themes,
+    Themes {
+        /// List the sub-themes instead ("Icons > Botanical Collection"...).
+        #[arg(long)]
+        sub: bool,
+    },
 }
 
 pub fn run(ctx: &AppContext, command: CatalogCommand) -> anyhow::Result<()> {
     match command {
         CatalogCommand::Sync { force } => sync(ctx, force),
-        CatalogCommand::Themes => themes(ctx),
+        CatalogCommand::Themes { sub } => themes(ctx, sub),
     }
 }
 
-fn themes(ctx: &AppContext) -> anyhow::Result<()> {
+fn themes(ctx: &AppContext, sub: bool) -> anyhow::Result<()> {
     let db = ctx.db()?;
-    let themes = brickstreet_store::repo::browse::themes(db.connection())?;
+    let themes = if sub {
+        brickstreet_store::repo::browse::sub_themes(db.connection())?
+    } else {
+        brickstreet_store::repo::browse::themes(db.connection())?
+    };
     if themes.is_empty() {
         println!("The catalog is empty. Run `brickstreet catalog sync` first.");
         return Ok(());

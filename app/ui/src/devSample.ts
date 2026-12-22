@@ -103,6 +103,14 @@ const catalog = [
     pieces: (i * 137) % 4200,
     imageUrl: null,
   })),
+  ...["Flower Bouquet", "Bonsai Tree", "Orchid", "Succulents", "Wildflower Bouquet", "Bird of Paradise"].map((name, i) => ({
+    setNum: `${10280 + i * 9}-1`,
+    name,
+    year: 2021 + (i % 5),
+    theme: "Icons > Botanical Collection",
+    pieces: 600 + i * 113,
+    imageUrl: null,
+  })),
 ];
 const followed = new Set(["75192-1", "10294-1"]);
 
@@ -111,8 +119,9 @@ const matches = (f: Filter) =>
   catalog.filter((s) => {
     const top = (s.theme ?? "").split(" > ")[0];
     return (
-      (!f.query || f.query.toLowerCase().split(/\s+/).every((w) => `${s.name} ${s.setNum}`.toLowerCase().includes(w))) &&
-      (!f.theme || top === f.theme) &&
+      (!f.query ||
+        f.query.toLowerCase().split(/\s+/).every((w) => `${s.name} ${s.setNum} ${s.theme}`.toLowerCase().includes(w))) &&
+      (!f.theme || top === f.theme || s.theme === f.theme || (s.theme ?? "").startsWith(`${f.theme} > `)) &&
       (!f.yearFrom || (s.year ?? 0) >= f.yearFrom) &&
       (!f.yearTo || (s.year ?? 0) <= f.yearTo) &&
       (!f.minPieces || (s.pieces ?? 0) >= f.minPieces) &&
@@ -135,6 +144,17 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
         };
       })
       .sort((a, b) => b.sets - a.sets),
+  catalog_sub_themes: () =>
+    [...new Set(catalog.map((s) => s.theme ?? "").filter((t) => t.includes(" > ")))].map((theme) => {
+      const inTheme = catalog.filter((s) => s.theme === theme);
+      return {
+        theme,
+        sets: inTheme.length * 9,
+        watched: inTheme.filter((s) => followed.has(s.setNum)).length,
+        firstYear: Math.min(...inTheme.map((s) => s.year ?? 0)),
+        lastYear: Math.max(...inTheme.map((s) => s.year ?? 0)),
+      };
+    }),
   catalog_browse: ({ filter, limit, offset }) => {
     const found = matches(filter as Filter).sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
     const start = Number(offset);
@@ -169,6 +189,17 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
   network_log: () => network,
 };
 
+/** A made-up picture (an SVG box), so the cards look like the real thing. */
+function samplePicture(setNum: string): string {
+  const hue = [...setNum].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+    <rect x="70" y="40" width="260" height="210" rx="14" fill="hsl(${hue} 70% 55%)"/>
+    <rect x="70" y="40" width="260" height="56" rx="14" fill="hsl(${hue} 70% 40%)"/>
+    <text x="200" y="168" font-family="system-ui" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">${setNum}</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 /** Installs a fake Tauri bridge answering with the sample data above. */
 export function installSample() {
   (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
@@ -178,6 +209,8 @@ export function installSample() {
       return structuredClone(handler(args ?? {}));
     },
     transformCallback: () => 0,
+    // No app to serve pictures here: draw a placeholder box with the number.
+    convertFileSrc: (setNum: string) => samplePicture(setNum),
   };
   document.body.dataset.sample = "true";
 }

@@ -16,14 +16,25 @@ L'app lit **la même base chiffrée** que la commande `brickstreet` : même doss
 
 | Écran | À quoi il sert |
 |---|---|
-| **Sets** | Chercher un set dans le catalogue local (par numéro ou par nom), voir les sets suivis. |
+| **Accueil** | Chercher un set dans le catalogue local (par numéro ou par nom), ouvrir un thème (dont les Botanicals), voir les sets suivis. |
+| **Catalogue** | Parcourir tout le catalogue par thème, sous-thème, années et taille, et suivre une sélection entière en un clic. |
 | **Fiche set** | Prix public LEGO par région, dates de sortie et de retrait (en rouge à moins de 6 mois), derniers prix BrickLink et Brick Owl, historique des prix vendus, dernières ventes. Bouton « Suivre » pour ajouter le set à la collecte. |
 | **Santé des données** | Résultat de la dernière collecte par source, jours manquants par set suivi, requêtes des dernières 24 heures. |
 | **Journal réseau** | Chaque requête envoyée par BrickStreet, clés masquées. |
 
 Chaque chiffre affiche sa source et sa date. Quand une donnée manque, l'écran dit pourquoi et quoi faire, sans inventer de valeur.
 
-Pas de photo de set pour l'instant : chaque image chargée depuis Internet serait une requête hors du journal réseau. Elles viendront plus tard, téléchargées par le cœur Rust et inscrites au journal.
+### Les photos des sets
+
+Chaque carte montre la photo du set. L'adresse de la photo vient du catalogue Rebrickable. La page ne la charge **pas** elle-même : elle demande `setimg://localhost/<numéro>` au cœur Rust de l'app. Celui-ci :
+
+- télécharge la photo la première fois seulement, au plus 4 en même temps, et uniquement depuis `cdn.rebrickable.com` ou `images.brickset.com` ;
+- inscrit chaque téléchargement au **Journal réseau**, avec le motif « set image » ;
+- garde la photo dans le dossier de données, sous `images/<numéro>.img`. Les fois suivantes, la photo s'affiche sans connexion.
+
+Ce dossier `images/` n'est pas chiffré : ce sont des photos publiques. Il peut quand même montrer quels sets tu as regardés. Tu peux le supprimer à tout moment, les photos seront téléchargées à nouveau.
+
+Les photos ne s'affichent que dans l'app (`npm run tauri dev`). Dans l'aperçu de développement (`npm run dev`), des boîtes de couleur les remplacent.
 
 ## Le style
 

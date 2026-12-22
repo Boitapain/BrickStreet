@@ -1,7 +1,9 @@
 // The home screen: search the local catalog, and see the sets you follow.
 import { useEffect, useRef, useState } from "react";
 import { api, type CatalogFilter, type CatalogSet, type CatalogStatus, type ThemeCount, type WatchedSetHealth } from "./api";
-import { Brick, brickColor } from "./Brick";
+import { brickColor } from "./Brick";
+import { SetPicture } from "./Picture";
+import { featuredThemes } from "./themes";
 import { daysUntil, formatTimestamp, plural, relativeDays } from "./format";
 
 /** Followed sets shown on the home screen; the catalog screen lists them all. */
@@ -20,6 +22,7 @@ export function SearchScreen({
   const [catalog, setCatalog] = useState<CatalogStatus | null>(null);
   const [watched, setWatched] = useState<WatchedSetHealth[]>([]);
   const [themes, setThemes] = useState<ThemeCount[]>([]);
+  const [subThemes, setSubThemes] = useState<ThemeCount[]>([]);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -31,6 +34,7 @@ export function SearchScreen({
       .then((status) => setWatched(status.watched))
       .catch(() => {});
     api.themes().then(setThemes).catch(() => {});
+    api.subThemes().then(setSubThemes).catch(() => {});
   }, []);
 
   // Search as you type, after a short pause.
@@ -122,7 +126,7 @@ export function SearchScreen({
               {results.map((set) => (
                 <li key={set.setNum}>
                   <button className="row" onClick={() => onOpen(set.setNum)}>
-                    <Brick color={brickColor(set.setNum)} size={34} />
+                    <SetPicture setNum={set.setNum} variant="thumb" />
                     <span>
                       <span className="title">{set.name}</span>
                       <br />
@@ -151,7 +155,14 @@ export function SearchScreen({
                 </button>
               </div>
               <div className="theme-tiles">
-                {themes.slice(0, 6).map((t, i) => (
+                {featuredThemes(themes, subThemes).map((f) => (
+                  <button key={f.label} className="card theme-tile featured" onClick={() => onBrowse(f.filter)}>
+                    <span className="label">✿ {f.label}</span>
+                    <span className="big medium">{f.sets === null ? "→" : f.sets.toLocaleString("fr-FR")}</span>
+                    <span className="context">fleurs et plantes en briques</span>
+                  </button>
+                ))}
+                {themes.slice(0, 5).map((t, i) => (
                   <button key={t.theme} className={`card theme-tile ${TILE_TONES[i % 3]}`} onClick={() => onBrowse({ theme: t.theme })}>
                     <span className="label">{t.theme}</span>
                     <span className="big medium">{t.sets.toLocaleString("fr-FR")}</span>
@@ -194,7 +205,7 @@ export function SearchScreen({
                   onClick={() => onOpen(w.setNum)}
                   style={{ "--tint": brickColor(w.setNum) } as React.CSSProperties}
                 >
-                  <Brick color={brickColor(w.setNum)} size={40} />
+                  <SetPicture setNum={w.setNum} />
                   <span>
                     <span className="name">{w.setName}</span>
                     <br />

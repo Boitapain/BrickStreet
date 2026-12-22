@@ -1436,3 +1436,109 @@ article.set-card {
     stroke-dashoffset: 0;
   }
 }
+
+/* ----- Set pictures (Picture.tsx) ----- */
+
+/* White stage: LEGO box shots are photographed on white, so the picture
+   blends into it instead of floating as a rectangle on the glass. */
+.picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--tint, #e8eefb) 22%, transparent), transparent 70%),
+    #fff;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgb(11 31 69 / 0.06);
+}
+
+.picture.card {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+
+.picture.thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+}
+
+.picture.hero {
+  width: 220px;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  box-shadow: var(--lift);
+}
+
+.picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 8%;
+  object-fit: contain;
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 360ms ease, transform 500ms var(--ease);
+}
+
+.picture.thumb img {
+  padding: 4px;
+}
+
+.picture.shown img {
+  opacity: 1;
+  transform: none;
+}
+
+.picture.loading > svg {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.set-card:hover .picture.shown img {
+  transform: scale(1.04);
+}
+
+/* Cards with a picture: less padding so the picture can be large. */
+.set-card {
+  padding: 12px 12px 16px;
+}
+
+.set-card .set-open > span:not(.picture),
+.set-card > span:not(.picture),
+.set-card .follow {
+  margin-inline: 6px;
+}
+
+/* ----- Featured ranges (Botanicals) ----- */
+
+.chip.featured {
+  background: linear-gradient(135deg, #e6f6ea, #fff6d6);
+  color: #1f7a3a;
+  box-shadow: inset 0 0 0 1px rgb(31 122 58 / 0.18);
+}
+
+.chip.featured.on {
+  background: linear-gradient(135deg, #2e9b4f, #1f7a3a);
+  color: #fff;
+}
+
+.card.theme-tile.featured {
+  background: linear-gradient(150deg, rgb(230 246 234 / 0.92), rgb(255 246 214 / 0.86));
+}
+
+.card.theme-tile.featured .label,
+.card.theme-tile.featured .big {
+  color: #1f7a3a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture img,
+  .picture.loading > svg {
+    transition: none;
+    animation: none;
+  }
+}

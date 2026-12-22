@@ -52,11 +52,11 @@ pub struct AddArgs {
 
 #[derive(Debug, Args)]
 pub struct ManyArgs {
-    /// Top-level theme, e.g. "Star Wars" (its sub-themes are included).
-    /// See the names with `brickstreet catalog themes`.
+    /// Theme, e.g. "Star Wars" or "Icons > Botanical Collection" (sub-themes
+    /// are included). See the names with `brickstreet catalog themes [--sub]`.
     #[arg(long)]
     pub theme: Option<String>,
-    /// Words that must appear in the name, or the start of a set number.
+    /// Words that must appear in the name or the theme, or the start of a set number.
     #[arg(long)]
     pub search: Option<String>,
     /// First year, included.

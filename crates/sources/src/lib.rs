@@ -22,6 +22,7 @@ pub mod budget;
 pub mod ecb;
 mod error;
 mod http;
+pub mod images;
 pub mod money;
 pub mod network;
 pub mod rebrickable;

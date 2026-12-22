@@ -138,7 +138,7 @@ export interface NetworkEntry {
 /** Which sets to show or follow; every field is optional. */
 export interface CatalogFilter {
   query?: string | null;
-  /** Top-level theme such as "Star Wars"; its sub-themes are included. */
+  /** Theme such as "Star Wars" or "Icons > Botanical Collection"; sub-themes are included. */
   theme?: string | null;
   yearFrom?: number | null;
   yearTo?: number | null;
@@ -183,6 +183,8 @@ export const api = {
   watchAdd: (setNum: string, currency: string) => invoke<void>("watch_add", { setNum, currency }),
   watchRemove: (setNum: string) => invoke<boolean>("watch_remove", { setNum }),
   themes: () => invoke<ThemeCount[]>("catalog_themes"),
+  /** Sub-themes as "Top > Sub", grouped by top-level theme. */
+  subThemes: () => invoke<ThemeCount[]>("catalog_sub_themes"),
   browse: (filter: CatalogFilter, limit: number, offset: number) =>
     invoke<BrowsePage>("catalog_browse", { filter, limit, offset }),
   watchMatching: (filter: CatalogFilter, currency: string) =>

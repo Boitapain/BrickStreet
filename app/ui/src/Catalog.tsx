@@ -9,7 +9,9 @@ import {
   type CatalogFilter,
   type ThemeCount,
 } from "./api";
-import { Brick, brickColor } from "./Brick";
+import { brickColor } from "./Brick";
+import { SetPicture } from "./Picture";
+import { featuredThemes, shortTheme } from "./themes";
 import { CountUp } from "./Motion";
 import { plural } from "./format";
 
@@ -38,6 +40,7 @@ export function CatalogScreen({
   const [filter, setFilter] = useState<CatalogFilter>({ minPieces: 1, ...initial });
   const [typed, setTyped] = useState(initial?.query ?? "");
   const [themes, setThemes] = useState<ThemeCount[]>([]);
+  const [subThemes, setSubThemes] = useState<ThemeCount[]>([]);
   const [items, setItems] = useState<BrowseItem[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [watchedHere, setWatchedHere] = useState(0);
@@ -56,6 +59,7 @@ export function CatalogScreen({
 
   const refreshCounts = useCallback(() => {
     api.themes().then(setThemes).catch(() => {});
+    api.subThemes().then(setSubThemes).catch(() => {});
     api.catalogStatus().then((s) => setCatalogSize(s.sets)).catch(() => {});
     api
       .browse({ watchedOnly: true }, 0, 0)
@@ -132,6 +136,16 @@ export function CatalogScreen({
   const tooMany = toFollow > room;
   const wholeCatalog = !filter.query && !filter.theme && !filter.yearFrom && !filter.yearTo && !filter.watchedOnly;
   const topThemes = useMemo(() => themes.slice(0, 14), [themes]);
+  const featured = useMemo(() => featuredThemes(themes, subThemes), [themes, subThemes]);
+  // Sub-themes listed under their top-level theme in the theme menu.
+  const subsByTop = useMemo(() => {
+    const map = new Map<string, ThemeCount[]>();
+    for (const sub of subThemes) {
+      const top = sub.theme.split(" > ")[0];
+      map.set(top, [...(map.get(top) ?? []), sub]);
+    }
+    return map;
+  }, [subThemes]);
 
   const set = (patch: Partial<CatalogFilter>) => {
     setNotice(null);
@@ -171,11 +185,25 @@ export function CatalogScreen({
             <span>Thème</span>
             <select value={filter.theme ?? ""} onChange={(e) => set({ theme: e.target.value || null })}>
               <option value="">Tous les thèmes</option>
-              {themes.map((t) => (
-                <option key={t.theme} value={t.theme}>
-                  {t.theme} ({t.sets.toLocaleString("fr-FR")})
-                </option>
-              ))}
+              {themes.map((t) => {
+                const subs = subsByTop.get(t.theme) ?? [];
+                const whole = (
+                  <option key={t.theme} value={t.theme}>
+                    {subs.length > 0 ? `Tout ${t.theme}` : t.theme} ({t.sets.toLocaleString("fr-FR")})
+                  </option>
+                );
+                if (subs.length === 0) return whole;
+                return (
+                  <optgroup key={t.theme} label={t.theme}>
+                    {whole}
+                    {subs.map((sub) => (
+                      <option key={sub.theme} value={sub.theme}>
+                        {shortTheme(sub.theme)} ({sub.sets.toLocaleString("fr-FR")})
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
           </label>
           <label className="field small">
@@ -219,6 +247,28 @@ export function CatalogScreen({
         </div>
         {topThemes.length > 0 && (
           <div className="chips" aria-label="Thèmes les plus fournis">
+            {featured.map((f) => {
+              const on = f.filter.theme ? filter.theme === f.filter.theme : filter.query === f.filter.query;
+              return (
+                <button
+                  key={f.label}
+                  className={`chip featured${on ? " on" : ""}`}
+                  onClick={() => {
+                    if (on) {
+                      set({ theme: null });
+                      if (f.filter.query) setTyped("");
+                    } else if (f.filter.theme) {
+                      set({ theme: f.filter.theme });
+                    } else {
+                      setTyped(f.filter.query ?? "");
+                    }
+                  }}
+                >
+                  ✿ {f.label}
+                  {f.sets !== null && <span className="count">{f.sets.toLocaleString("fr-FR")}</span>}
+                </button>
+              );
+            })}
             {topThemes.map((t, i) => (
               <button
                 key={t.theme}
@@ -334,7 +384,7 @@ export function CatalogScreen({
             style={{ "--tint": brickColor(item.setNum) } as React.CSSProperties}
           >
             <button className="set-open" onClick={() => onOpen(item.setNum)} aria-label={`Ouvrir ${item.name}`}>
-              <Brick color={brickColor(item.setNum)} size={36} />
+              <SetPicture setNum={item.setNum} />
               <span>
                 <span className="name">{item.name}</span>
                 <br />

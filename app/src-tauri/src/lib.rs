@@ -5,6 +5,8 @@
 //! workspace crates (`crates/*`): these functions only open the database,
 //! call them, and turn errors into text the screen can show.
 
+mod pictures;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -79,6 +81,11 @@ impl AppState {
             location::data_dir_from_env()?,
             location::secret_store_from_env()?,
         ))
+    }
+
+    /// The folder holding the database (and the picture cache).
+    pub fn data_dir(&self) -> &std::path::Path {
+        &self.data_dir
     }
 
     /// Runs `query` with the database, opening it the first time.
@@ -156,6 +163,12 @@ fn watch_remove(state: tauri::State<'_, AppState>, set_num: String) -> Result<bo
     state.with_db(|conn| watchlist::remove(conn, &set_num))
 }
 
+/// Every sub-theme ("Icons > Botanical Collection"...) with its counts.
+#[tauri::command]
+fn catalog_sub_themes(state: tauri::State<'_, AppState>) -> Result<Vec<ThemeCount>, String> {
+    state.with_db(browse::sub_themes)
+}
+
 /// Every top-level theme with its number of sets and of followed sets.
 #[tauri::command]
 fn catalog_themes(state: tauri::State<'_, AppState>) -> Result<Vec<ThemeCount>, String> {
@@ -213,6 +226,13 @@ pub fn run() {
             std::process::exit(1);
         }
     };
+    let pictures = match pictures::Pictures::new(state.data_dir().join("images")) {
+        Ok(pictures) => pictures,
+        Err(error) => {
+            eprintln!("BrickStreet cannot start: {error}");
+            std::process::exit(1);
+        }
+    };
     tauri::Builder::default()
         // Plugins are registered now so the permissions and build are proven on every OS,
         // but nothing uses them yet. The webview gets no permission for them
@@ -224,6 +244,16 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_shell::init())
         .manage(state)
+        .manage(pictures)
+        // `setimg://localhost/75192-1` (`http://setimg.localhost/...` on
+        // Windows) answers with the picture of set 75192-1: see pictures.rs.
+        .register_asynchronous_uri_scheme_protocol("setimg", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_string();
+            tauri::async_runtime::spawn(async move {
+                responder.respond(pictures::respond(&app, &path).await);
+            });
+        })
         .invoke_handler(tauri::generate_handler![
             app_info,
             catalog_status,
@@ -232,6 +262,7 @@ pub fn run() {
             watch_add,
             watch_remove,
             catalog_themes,
+            catalog_sub_themes,
             catalog_browse,
             watch_matching,
             unwatch_matching,

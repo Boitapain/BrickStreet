@@ -29,6 +29,8 @@ pub enum Purpose {
     IdLookup,
     /// Download daily currency exchange rates.
     ExchangeRates,
+    /// Download the picture of a set, shown on its card (then kept on disk).
+    SetImage,
 }
 
 impl fmt::Display for Purpose {
@@ -40,6 +42,7 @@ impl fmt::Display for Purpose {
             Purpose::PriceSnapshot => "price snapshot",
             Purpose::IdLookup => "id lookup",
             Purpose::ExchangeRates => "exchange rates",
+            Purpose::SetImage => "set image",
         };
         f.write_str(text)
     }
