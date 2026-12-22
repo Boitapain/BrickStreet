@@ -1,6 +1,6 @@
 [package]
 name = "brickstreet-app"
-version = "0.1.0"
+version = "0.2.0"
 description = "BrickStreet desktop app (Tauri 2 shell)"
 edition = "2024"
 rust-version = "1.92" # Tauri 2.13 needs 1.92; the root workspace keeps its own MSRV
