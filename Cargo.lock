@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-advisor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "reqwest",
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -415,7 +415,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-collector"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "brickstreet-core",
  "brickstreet-sources",
@@ -431,7 +431,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-sources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "brickstreet-core",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "brickstreet-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "argon2",
  "brickstreet-core",
