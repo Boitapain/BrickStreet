@@ -28,7 +28,7 @@ tokio = { version = "1", features = ["rt", "time"] }
 # Dates and times (UTC).
 jiff = { version = "1.1", default-features = false, features = ["std"] }
 # Reads an API key from the terminal without showing it (`keys set`).
-rpassword = "7"
+rpassword = "8"
 # Wipes the typed API key from memory once it is stored.
 zeroize = "1.8"
 # `status --json`: machine-readable output.
